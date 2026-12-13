@@ -1,5 +1,4 @@
 const STORAGE_KEY = 'jokermtt-builder-run-v1';
-const PHASES = ['Small', 'Big', 'Boss'];
 const EDITIONS = ['Base', 'Foil', 'Holographic', 'Polychrome', 'Negative'];
 
 let library = [];
@@ -22,9 +21,9 @@ function freshState(runNumber = 1) {
     version: 1,
     runNumber,
     round: 1,
-    blind: 'Small',
     money: 9,
     goal: 'E+ damage',
+    ownedLayout: 'row',
     owned: Array.from({length: 5}, () => null),
     shop: {
       jokers: [{cardId: null, price: 6, purchased: false}, {cardId: null, price: 5, purchased: false}],
@@ -43,8 +42,10 @@ function normalizeState(value) {
   result.runNumber = Math.max(1, Number(result.runNumber) || 1);
   result.round = Math.max(1, Number(result.round) || 1);
   result.money = Math.max(0, Number(result.money) || 0);
-  result.blind = PHASES.includes(result.blind) ? result.blind : 'Small';
-  result.goal = ['E+ damage','Survive next blind','Build economy','Scale long term'].includes(result.goal) ? result.goal : 'E+ damage';
+  delete result.blind;
+  if (result.goal === 'Survive next blind') result.goal = 'Survive next round';
+  result.goal = ['E+ damage','Survive next round','Build economy','Scale long term'].includes(result.goal) ? result.goal : 'E+ damage';
+  result.ownedLayout = ['row','grid','scroll'].includes(result.ownedLayout) ? result.ownedLayout : 'row';
   result.owned = Array.isArray(result.owned) ? result.owned.slice(0, 12) : fallback.owned;
   while (result.owned.length < 5) result.owned.push(null);
   result.shop = {...fallback.shop, ...(result.shop || {})};
@@ -118,20 +119,20 @@ function render() {
 function renderRun() {
   $('#runBadge').textContent = `RUN ${String(state.runNumber).padStart(2, '0')}`;
   $('#roundInput').value = state.round;
-  $('#blindInput').value = state.blind;
   $('#moneyInput').value = state.money;
   $('#goalInput').value = state.goal;
   $('#shopRound').textContent = state.round;
-  $('#shopBlind').textContent = `${state.blind.toUpperCase()} BLIND`;
   $('#goalSummary').textContent = state.goal;
 }
 
 function renderOwned() {
+  $('#ownedSlots').dataset.layout = state.ownedLayout;
+  $('#ownedLayoutInput').value = state.ownedLayout;
   $('#slotNote').textContent = `${state.owned.length} slots · Negative edition adds one slot`;
   $('#ownedSlots').innerHTML = state.owned.map((slot, index) => {
     const card = slot && cardById(slot.cardId);
     if (!card) return `<article class="owned-slot empty"><div class="slot-topline"><span>JOKER SLOT ${index + 1}</span><span>EMPTY</span></div><button class="empty-slot-button" type="button" data-open-owned="${index}"><span class="plus-mark">+</span><strong>Add a Joker</strong><small>Search the card library</small></button></article>`;
-    return `<article class="owned-slot"><div class="slot-topline"><span>JOKER SLOT ${index + 1}</span><button class="icon-button" type="button" data-remove-owned="${index}" aria-label="Remove ${esc(card.name)}" style="width:25px;height:25px;font-size:16px">×</button></div><button class="joker-face" type="button" data-open-owned="${index}"><span class="joker-glyph">${esc(card.name.slice(0,1))}</span><strong>${esc(card.name)}</strong><span class="rarity">${esc(card.rarity || 'Joker')} · ${esc(slot.edition || 'Base')}</span><p>${esc(card.description)}</p></button><div class="slot-actions"><select data-owned-edition="${index}" aria-label="${esc(card.name)} edition">${EDITIONS.map(edition => `<option ${edition === (slot.edition || 'Base') ? 'selected' : ''}>${edition}</option>`).join('')}</select><input class="sell-value" data-sell-value="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(slot.sellValue ?? 1))}" aria-label="Sell value"><button class="tiny-button" type="button" data-sell-owned="${index}">Sell</button></div></article>`;
+    return `<article class="owned-slot"><div class="slot-topline"><span>JOKER SLOT ${index + 1}</span><button class="icon-button" type="button" data-remove-owned="${index}" aria-label="Remove ${esc(card.name)}" style="width:25px;height:25px;font-size:16px">×</button></div><button class="joker-face" type="button" data-open-owned="${index}"><span class="joker-glyph">${esc(card.name.slice(0,1))}</span><strong>${esc(card.name)}</strong><span class="rarity">${esc(card.rarity || 'Joker')} · ${esc(slot.edition || 'Base')}</span><p>${esc(card.description)}</p></button><div class="slot-actions"><button class="move-button" type="button" data-move-owned="${index}" data-move-delta="-1" aria-label="Move ${esc(card.name)} left" ${index === 0 ? 'disabled' : ''}>←</button><select data-owned-edition="${index}" aria-label="${esc(card.name)} edition">${EDITIONS.map(edition => `<option ${edition === (slot.edition || 'Base') ? 'selected' : ''}>${edition}</option>`).join('')}</select><button class="move-button" type="button" data-move-owned="${index}" data-move-delta="1" aria-label="Move ${esc(card.name)} right" ${index === state.owned.length - 1 ? 'disabled' : ''}>→</button><input class="sell-value" data-sell-value="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(slot.sellValue ?? 1))}" aria-label="Sell value"><button class="tiny-button" type="button" data-sell-owned="${index}">Sell</button></div></article>`;
   }).join('');
 }
 
@@ -184,7 +185,7 @@ function extractThemes(card) {
   const text = `${card.name} ${card.description} ${card.related || ''}`.toLowerCase();
   const themes = new Set();
   const patterns = {
-    Flush: /flush|suit/, Straight: /straight|rank/, Pair: /\bpair\b/, Face cards: /face card|\bjqk\b|queen|king|jack/,
+    Flush: /flush|suit/, Straight: /straight|rank/, Pair: /\bpair\b/, 'Face cards': /face card|\bjqk\b|queen|king|jack/,
     Hearts: /hearts?/, Diamonds: /diamonds?/, Clubs: /clubs?/, Spades: /spades?/, Lucky: /lucky/, Glass: /glass/,
     Stone: /stone/, Steel: /steel/, Gold: /gold/, Seals: /seal/, Discards: /discard/, Retriggers: /retrigger/,
     Consumables: /prop card|ghost card|astrology card|consumable/, Economy: /money|sell|\$\s*\d|interest/,
@@ -196,7 +197,7 @@ function extractThemes(card) {
 
 function scoreOffer(card, price, teamRoles, teamThemes, ownedCount) {
   const roles = extractRoles(card);
-  const weights = state.goal === 'Build economy' ? {'Economy':5,'Scaling':1.5,'Chips':1,'Mult':1,'X Mult':1,'Triggers':1} : state.goal === 'Survive next blind' ? {'Chips':4,'Mult':4,'X Mult':3,'Economy':1,'Scaling':1,'Triggers':1} : {'Chips':2.5,'Mult':3,'X Mult':4.5,'Economy':1.5,'Scaling':2.5,'Triggers':2.5};
+  const weights = state.goal === 'Build economy' ? {'Economy':5,'Scaling':1.5,'Chips':1,'Mult':1,'X Mult':1,'Triggers':1} : state.goal === 'Survive next round' ? {'Chips':4,'Mult':4,'X Mult':3,'Economy':1,'Scaling':1,'Triggers':1} : {'Chips':2.5,'Mult':3,'X Mult':4.5,'Economy':1.5,'Scaling':2.5,'Triggers':2.5};
   let score = 2.5;
   const reasons = [];
   for (const role of roles) {
@@ -369,14 +370,12 @@ function bindEvents() {
     persist(); render(); showToast('New run started');
   });
   $('#roundInput').addEventListener('change', event => { state.round = Math.max(1, Number(event.target.value) || 1); persist(); render(); });
-  $('#blindInput').addEventListener('change', event => { state.blind = event.target.value; persist(); render(); });
   $('#moneyInput').addEventListener('change', event => { state.money = Math.max(0, Number(event.target.value) || 0); persist(); render(); });
   $('#goalInput').addEventListener('change', event => { state.goal = event.target.value; persist(); render(); });
-  $('#nextBlind').addEventListener('click', () => {
-    const phaseIndex = PHASES.indexOf(state.blind);
-    if (phaseIndex === PHASES.length - 1) { state.round += 1; state.blind = PHASES[0]; }
-    else state.blind = PHASES[phaseIndex + 1];
-    persist(); render(); showToast(`Moved to round ${state.round}, ${state.blind.toLowerCase()} blind`);
+  $('#ownedLayoutInput').addEventListener('change', event => { state.ownedLayout = event.target.value; persist(); renderOwned(); });
+  $('#nextRound').addEventListener('click', () => {
+    state.round += 1;
+    persist(); render(); showToast(`Round ${state.round} started. Your acquired Jokers stay in this run.`);
   });
   $('#rerollButton').addEventListener('click', () => {
     const price = Math.max(0, Number($('#rerollCost').value) || 0);
@@ -389,6 +388,13 @@ function bindEvents() {
     const open = event.target.closest('[data-open-owned]');
     const remove = event.target.closest('[data-remove-owned]');
     const sell = event.target.closest('[data-sell-owned]');
+    const move = event.target.closest('[data-move-owned]');
+    if (move) {
+      const index = Number(move.dataset.moveOwned); const target = index + Number(move.dataset.moveDelta);
+      if (target < 0 || target >= state.owned.length) return;
+      [state.owned[index], state.owned[target]] = [state.owned[target], state.owned[index]];
+      persist(); render(); return;
+    }
     if (open) openPicker({kind:'owned',index:Number(open.dataset.openOwned)});
     if (remove) {
       const index = Number(remove.dataset.removeOwned); const previous = state.owned[index];
