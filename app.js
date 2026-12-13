@@ -345,9 +345,14 @@ function targetSynergy() {
     ['7',/\b7s?\b|\bsevens?\b/],['6',/\b6s?\b|\bsixes?\b/],['5',/\b5s?\b|\bfives?\b/],
     ['4',/\b4s?\b|\bfours?\b/],['3',/\b3s?\b|\bthrees?\b/],['2',/\b2s?\b|\btwos?\b/]
   ];
+  const numberWords = {'10':/\btens?\b/,'9':/\bnines?\b/,'8':/\beights?\b/,'7':/\bsevens?\b/,'6':/\bsixes?\b/,'5':/\bfives?\b/,'4':/\bfours?\b/,'3':/\bthrees?\b/,'2':/\btwos?\b/};
+  const rankMention = (rank,pattern,text) => {
+    if (!/\d/.test(rank) || numberWords[rank]?.test(text)) return pattern.test(text);
+    return new RegExp(`(?:each|every)\\s+played\\s+[^.!?]{0,18}\\b${rank}\\b|\\bplayed\\s+${rank}\\b|\\brank\\s+(?:of\\s+)?${rank}\\b`).test(text);
+  };
   for (const joker of ownedCards()) {
     const text = `${joker.name} ${joker.description} ${joker.related || ''}`.toLowerCase();
-    for (const [rank,pattern] of aliases) if (pattern.test(text)) ranks[rank] += 4.2;
+    for (const [rank,pattern] of aliases) if (rankMention(rank,pattern,text)) ranks[rank] += 4.2;
     if (/face cards?|\bjqk\b/.test(text)) for (const rank of ['J','Q','K']) ranks[rank] += 2.6;
     if (/odd rank|odd-numbered/.test(text)) for (const rank of ['A','9','7','5','3']) ranks[rank] += 1.5;
     if (/even rank|even-numbered/.test(text)) for (const rank of ['10','8','6','4','2']) ranks[rank] += 1.5;
@@ -362,7 +367,7 @@ function targetSynergy() {
   if (focus === 'straight' || focus === 'straight flush') for (const rank of ['7','8','9','10','J']) ranks[rank] += .65;
   for (const suit of TARGET_SUITS) if (focus === suit.toLowerCase()) suits[suit] += 2.8;
   const notes = String(state.deckNotes || '').toLowerCase();
-  for (const [rank,pattern] of aliases) if (pattern.test(notes)) ranks[rank] += 3;
+  for (const [rank,pattern] of aliases) if (rankMention(rank,pattern,notes)) ranks[rank] += 3;
   for (const suit of TARGET_SUITS) if (new RegExp(`\\b${suit.toLowerCase()}s?\\b`).test(notes)) suits[suit] += 2;
   return {ranks,suits};
 }
@@ -379,6 +384,7 @@ function targetAdvice(card) {
   const countMatch = text.match(/(?:up to|converts?|turns|selects?)\s+(\d+)\s+(?:selected\s+)?(?:playing\s+)?cards?/);
   const count = metamorphosis ? 2 : Math.min(3,Number(countMatch?.[1]) || 1);
   const synergy = targetSynergy();
+  const targetRankCounts = Object.fromEntries(TARGET_RANKS.map(rank=>[rank,state.deckTargets.filter(target=>target.rank===rank).length]));
   const candidates = state.deckTargets.length ? state.deckTargets.map((target,index)=>({...target,index,tracked:true})) : TARGET_RANKS.flatMap(rank=>TARGET_SUITS.map(suit=>({rank,suit,enhancement:'Base',tracked:false})));
   const destinationRank = rank => ({'2':'3','3':'4','4':'5','5':'6','6':'7','7':'8','8':'9','9':'10','10':'J','J':'Q','Q':'K','K':'A','A':'A'})[rank] || rank;
   const score = target => {
@@ -387,7 +393,7 @@ function targetAdvice(card) {
     if (lucky && target.enhancement === 'Lucky') value -= 20;
     if (destruction) value = -synergy.ranks[target.rank] - synergy.suits[target.suit] - rankValue(target.rank)*.11 + (target.enhancement === 'Base' ? .25 : 0);
     if (targetSuit) value += target.suit === targetSuit ? -3 : 1.1;
-    if (rankUp) value += synergy.ranks[destinationRank(target.rank)] - synergy.ranks[target.rank] + (target.rank === 'Q' && synergy.ranks.K ? 1 : 0);
+    if (rankUp) value += synergy.ranks[destinationRank(target.rank)] - synergy.ranks[target.rank] + Math.max(0,targetRankCounts[destinationRank(target.rank)]-targetRankCounts[target.rank])*1.25;
     return value;
   };
   const ranked = candidates.map(target=>({...target,score:score(target)})).sort((a,b)=>b.score-a.score || rankValue(b.rank)-rankValue(a.rank) || TARGET_SUITS.indexOf(a.suit)-TARGET_SUITS.indexOf(b.suit));
@@ -396,6 +402,9 @@ function targetAdvice(card) {
     const source = [...ranked].sort((a,b)=>a.score-b.score || rankValue(a.rank)-rankValue(b.rank))[0];
     const donor = ranked.find(target=>target.rank!==source.rank || target.suit!==source.suit) || ranked[1];
     picks = [source,donor];
+  } else if (rankUp) {
+    const useful = ranked.filter(target=>target.rank!=='A' && (synergy.ranks[destinationRank(target.rank)]>synergy.ranks[target.rank] || targetRankCounts[destinationRank(target.rank)]>targetRankCounts[target.rank] || (['Straight','Straight Flush'].includes(state.handFocus) && ['7','8','9','10','J'].includes(destinationRank(target.rank)))));
+    picks = (useful.length ? useful : ranked.filter(target=>target.rank!=='A')).slice(0,count);
   } else picks = ranked.filter(target=>!(lucky && target.enhancement==='Lucky')).slice(0,count);
   if (!picks.length) return null;
   const names = picks.map(target=>targetCardName(target));
