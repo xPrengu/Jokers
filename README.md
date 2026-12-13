@@ -4,7 +4,8 @@ A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pa
 
 ## Features
 
-- Record a run's round, blind, coins, goal, five base Joker slots (Negative editions add slots), current Joker offers, voucher, and two booster offers.
+- Record a run's round, coins, goal, five base Joker slots (Negative editions add slots), current Joker offers, voucher, and two booster offers.
+- Keep acquired Jokers through every round until they are sold or a new run starts. Choose a row, grid, or scrollable row layout, and move Jokers left or right to set their order.
 - Search card names and effect text across 131 Jokers, 28 Prop cards, and 19 Ghost cards.
 - Configure booster packs from 1 to 8 choices and select any number up to the configured pick count, including cases such as 5 choose 2.
 - Keep the run in browser storage, or export/import it as JSON. **New run** clears the active run in that browser.
