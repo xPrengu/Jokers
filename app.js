@@ -285,8 +285,10 @@ function scoreOffer(card, price, teamRoles, teamThemes, ownedCount, availableMon
   if (card.rarity === 'Rare') score += .2;
   if (card.rarity === 'Legendary') score += .45;
   const reserve = state.goal === 'Build economy' ? 8 : state.round <= 9 ? 5 : 3;
-  const cost = Math.max(0, Number(price) || 0);
-  if (cost > availableMoney) { score -= 9; reasons.push('unaffordable with current money'); }
+  const hasCost = price !== null && price !== undefined;
+  const cost = hasCost ? Math.max(0, Number(price) || 0) : 0;
+  if (!hasCost) reasons.push('free milestone choice');
+  else if (cost > availableMoney) { score -= 9; reasons.push('unaffordable with current money'); }
   else if (availableMoney - cost < reserve) { score -= Math.min(1.8, (reserve - (availableMoney - cost)) * .3); reasons.push(`leaves less than the $${reserve} planning reserve`); }
   else reasons.push('affordable while keeping a reserve');
   if (ownedCount >= state.owned.length) reasons.push('needs a slot or a sell-to-buy upgrade');
@@ -369,11 +371,11 @@ function renderMilestone() {
   const current = ownedCards(); const profile = profileFor(current); profile.cards = current;
   const rows = record.offers.slice(0,3).map((id,index) => {
     const card = id && cardById(id);
-    const fit = card ? scoreOffer(card,0,profile.roles,profile.themes,current.length) : null;
-    const recommended = card && record.offers.filter(Boolean).map(otherId => cardById(otherId)).filter(Boolean).sort((a,b)=>scoreOffer(b,0,profile.roles,profile.themes,current.length).score-scoreOffer(a,0,profile.roles,profile.themes,current.length).score)[0]?.id === card.id;
+    const fit = card ? scoreOffer(card,null,profile.roles,profile.themes,current.length) : null;
+    const recommended = card && record.offers.filter(Boolean).map(otherId => cardById(otherId)).filter(Boolean).sort((a,b)=>scoreOffer(b,null,profile.roles,profile.themes,current.length).score-scoreOffer(a,null,profile.roles,profile.themes,current.length).score)[0]?.id === card.id;
     return `<article class="milestone-choice ${record.selectedIndex === index ? 'selected' : ''}"><strong>${card ? esc(card.name) : `Rare / Legendary choice ${index+1}`}</strong>${card ? `<span class="rarity-pill">${esc(card.rarity)}</span><p>${esc(card.description)}</p><small>${fit.score.toFixed(1)} strategy fit${recommended ? ' · best current fit' : ''}</small>` : '<p>Enter one of the three Joker offers shown for this stage.</p>'}<div class="milestone-actions"><button class="button button-quiet" type="button" data-milestone-edit="${index}">${card ? 'Change' : 'Enter offer'}</button>${card ? `<button class="button ${recommended ? 'button-primary' : 'button-quiet'}" type="button" data-milestone-take="${index}" ${record.resolved||complete<3 ? 'disabled' : ''}>${record.selectedIndex === index || record.resolved && record.selectedIndex === index ? 'Chosen' : 'Take'}</button>` : ''}</div></article>`;
   }).join('');
-  panel.innerHTML = `<div class="milestone-heading"><div><p class="eyebrow">MILESTONE · ${esc(state.stage)}</p><h3>Three Rare–Legendary Jokers</h3><p>Record the three choices to compare their short-term scoring, scaling, hand fit, price-free value, and slot trade-offs.</p></div><span class="milestone-count">${complete}/3 entered</span></div><div class="milestone-choices">${rows}</div>`;
+  panel.innerHTML = `<div class="milestone-heading"><div><p class="eyebrow">MILESTONE · ${esc(state.stage)}</p><h3>Three Rare–Legendary Jokers</h3><p>Record all three free choices. The advisor will rank them for your build; take one before advancing.</p></div><span class="milestone-count">${complete}/3 entered</span></div><div class="milestone-choices">${rows}</div>`;
 }
 
 function buildRecommendation() {
@@ -417,16 +419,21 @@ function buildRecommendation() {
     actions.push({kind:'reroll',score:rerollScore,label:`Reroll Jokers for $${rerollCost}`,detail:`Current best recorded Joker is ${bestJoker.toFixed(1)}/10. The catalog contains stronger possibilities, but the game's offer odds are unknown; keep the reserve in mind.`});
   }
   const reserve = state.goal==='Build economy'?8:state.round<=9?5:3;
+  const milestonePending = currentMilestone() && !milestoneOffers().resolved;
   const advanceScore = state.money < reserve ? 5.05 : offers.length ? 3.35 : 4.15;
-  actions.push({kind:'advance',score:advanceScore,label:`Save your money and move to ${nextStage(state.stage)}`,detail:offers.length?`The recorded options do not beat saving $${state.money} for future shops.`:`No Joker offers are recorded yet. Add the actual shop cards for a grounded comparison, or move on if you have checked and want to skip this shop.`});
+  if (!milestonePending) actions.push({kind:'advance',score:advanceScore,label:`Save your money and move to ${nextStage(state.stage)}`,detail:offers.length?`The recorded options do not beat saving $${state.money} for future shops.`:state.shop.jokers.some(offer=>offer.cardId)?`No unbought Joker offers remain. Save your money and move on if you have checked the other shop options.`:`No Joker offers are recorded yet. Add the actual shop cards for a grounded comparison, or move on if you have checked and want to skip this shop.`});
   if (currentMilestone()) {
     const record=milestoneOffers();
     const entered=record.offers.map((id,index)=>({card:id&&cardById(id),index})).filter(row=>row.card);
     if (entered.length) {
-      const ranked=entered.map(row=>({...row,fit:scoreOffer(row.card,0,profile.roles,profile.themes,current.length)})).sort((a,b)=>b.fit.score-a.fit.score);
+      const ranked=entered.map(row=>({...row,fit:scoreOffer(row.card,null,profile.roles,profile.themes,current.length)})).sort((a,b)=>b.fit.score-a.fit.score);
       if (entered.length<3) actions.push({kind:'input',score:9,label:'Enter all three milestone choices',detail:`${entered.length} of 3 entered. Record all three Rare–Legendary Jokers before locking in the best pick.`});
-      else if (ranked[0] && !record.resolved) actions.push({kind:'milestone',score:Math.min(9.8,ranked[0].fit.score+.45),label:`Take ${ranked[0].card.name}`,detail:`Best recorded milestone choice: ${ranked[0].fit.reasons.slice(0,3).join(' · ')}.`,index:ranked[0].index});
+      else if (ranked[0] && !record.resolved) actions.push({kind:'milestone',score:10,label:`Take ${ranked[0].card.name}`,detail:`Best of the three free milestone Jokers: ${ranked[0].fit.reasons.slice(0,3).join(' · ')}. This choice does not spend shop money.`,index:ranked[0].index});
     } else actions.push({kind:'input',score:9,label:'Enter the three milestone Jokers',detail:'This is a Rare–Legendary choice stage. Record the three Jokers shown so their build fit can be ranked.'});
+  }
+  if (milestonePending) {
+    const milestoneActions = actions.filter(action=>action.kind==='input'||action.kind==='milestone');
+    if (milestoneActions.length) actions.splice(0,actions.length,...milestoneActions);
   }
   actions.sort((a,b)=>b.score-a.score);
   return {best:actions[0],alternatives:actions.slice(1,4),profile,offers,freeSlot,weak};
@@ -447,7 +454,8 @@ function renderAdvisor() {
   const alternatives = decision.alternatives.map(action=>`<div class="alternative-row"><div><strong>${esc(action.label)}</strong><small>${esc(action.detail)}</small></div><span>${action.score.toFixed(1)}</span>${recommendationButton(action)}</div>`).join('');
   const memory = state.strategyLog.slice(-3).reverse().map(entry=>`<div class="memory-row"><strong>${esc(entry.stage)}</strong><span>${esc(entry.action)}</span><small>${esc(entry.note || '')}</small></div>`).join('') || '<p class="muted">Shop decisions are saved here as you advance stages.</p>';
   const milestoneHint = state.stage!=='12-3'&&SPECIAL_STAGES.has(nextStage(state.stage)) ? `<p class="milestone-reminder">Next stage ${esc(nextStage(state.stage))} is a 3-Joker Rare–Legendary choice. Plan your open slots and money before advancing.</p>` : '';
-  const noInfo = !decision.offers.length && !currentMilestone() ? '<p class="advisor-warning">No Joker offers are recorded. Add the shop Jokers you see to compare Buy, Reroll, Pack, and Save accurately.</p>' : '';
+  const hasRecordedOffer = state.shop.jokers.some(offer=>Boolean(offer.cardId));
+  const noInfo = !hasRecordedOffer && !currentMilestone() ? '<p class="advisor-warning">No Joker offers are recorded. Add the shop Jokers you see to compare Buy, Reroll, Pack, and Save accurately.</p>' : '';
   $('#advisorContent').innerHTML = `<section class="decision-card"><p class="eyebrow">BEST NEXT MOVE · ${esc(state.stage)}</p><h3>${esc(best?.label || 'Record this shop')}</h3><p>${esc(best?.detail || 'Add the cards and prices shown in the shop to compare your options.')}</p><div class="decision-meta"><span>${confidence}</span><strong>${best ? `${best.score.toFixed(1)} strategic fit` : ''}</strong></div>${recommendationButton(best,true)}${noInfo}${milestoneHint}</section><section class="advisor-block"><h3>Other options</h3><div class="alternative-list">${alternatives || '<p class="muted">The next stage remains available if you decide to save.</p>'}</div></section><section class="advisor-block"><h3>Build coverage</h3><div class="role-list">${coverage}</div><p class="profile-summary">Plan: ${esc(state.handFocus)} · ${state.deckSize} cards${state.deckNotes?` · notes: ${esc(state.deckNotes)}`:''} · ${decision.freeSlot} open Joker slot${decision.freeSlot===1?'':'s'}</p></section><details class="memory-block"><summary>Run memory · ${state.strategyLog.length} saved stage decisions</summary><div class="memory-list">${memory}</div></details>`;
 }
 
@@ -644,6 +652,7 @@ function performReplacement(offerIndex,slotIndex) {
 
 function advanceStage() {
   if(state.shop.packs.some(pack=>pack.status==='open')) return showToast('Finish or skip the open pack before advancing.');
+  if(currentMilestone() && !milestoneOffers().resolved) return showToast('Enter all three milestone Jokers, then take one before advancing.');
   if(state.stage==='12-3') return showToast('12-3 is the last tracked stage. Start a new run when you are ready.');
   const decision=latestRecommendation;
   logStrategy('Saved shop / advanced',decision?`Advisor suggested: ${decision.label}.`:'No recommendation was available.');
