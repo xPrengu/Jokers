@@ -47,7 +47,7 @@ h1, h2, p { margin-top: 0; }
 h1 { margin-bottom: 0; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; letter-spacing: -.035em; }
 h2 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
 .run-badge { flex: 0 0 auto; padding: 7px 10px; border: 1px solid #648b6a; border-radius: 999px; background: #1d3626; color: #a5f0ae; font-size: 10px; font-weight: 850; letter-spacing: .1em; }
-.run-fields { display: grid; grid-template-columns: .65fr .8fr 1.25fr 1.25fr; gap: 10px; }
+.run-fields { display: grid; grid-template-columns: .65fr 1.25fr 1.25fr; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: var(--muted); font-size: 10px; font-weight: 700; }
 .field input, .field select, .field textarea, .money-input { width: 100%; min-height: 38px; border: 1px solid #46524a; border-radius: 8px; padding: 8px 10px; color: var(--text); background: #111815; }
 .field input::placeholder, .field textarea::placeholder { color: #788278; }
@@ -57,9 +57,13 @@ h2 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
 .money-input input { min-width: 0; min-height: auto; border: 0; padding: 8px 0; background: transparent; outline: 0; }
 .owned-section, .inventory-section { margin-top: 16px; padding: 17px 20px 20px; }
 .section-heading, .shop-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+.owned-options { display: flex; align-items: end; gap: 12px; }
+.owned-options .field { width: 137px; }
 .section-heading .eyebrow, .shop-heading .eyebrow { margin-bottom: 3px; }
 .section-note, .muted { color: var(--muted); font-size: 10px; }
 .owned-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px; margin-top: 14px; }
+.owned-slots[data-layout="grid"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.owned-slots[data-layout="scroll"] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(185px, 1fr); overflow-x: auto; padding-bottom: 6px; }
 .owned-slot { min-width: 0; min-height: 170px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #58675b; border-radius: 11px; background: #141b17; }
 .owned-slot.empty { border-style: dashed; border-color: #617363; background: linear-gradient(150deg, #1b2820, #141a16); }
 .slot-topline { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px 4px; color: var(--muted); font-size: 9px; letter-spacing: .08em; }
@@ -74,6 +78,8 @@ h2 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
 .slot-actions { display: flex; align-items: center; gap: 5px; padding: 7px 8px 8px; border-top: 1px solid #ffffff0c; }
 .slot-actions select { min-width: 0; flex: 1; height: 29px; border: 1px solid #455349; border-radius: 6px; padding: 4px; color: #d7e1d5; background: #101713; font-size: 9px; }
 .slot-actions .sell-value { width: 42px; min-width: 36px; height: 29px; border: 1px solid #455349; border-radius: 6px; padding: 3px 4px; color: #e7d7a3; background: #101713; font-size: 9px; }
+.slot-actions .move-button { min-width: 25px; min-height: 28px; padding: 3px 5px; border: 1px solid #4c5a4e; border-radius: 6px; color: #d7e3d5; background: #1a241d; font-size: 11px; }
+.slot-actions .move-button:disabled { opacity: .3; cursor: not-allowed; }
 .tiny-button { min-height: 28px; padding: 5px 7px; border: 1px solid #5c4944; border-radius: 6px; color: #f1aaa0; background: #2a211f; font-size: 9px; font-weight: 750; }
 .shop-layout { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(270px, .82fr); align-items: start; gap: 16px; margin-top: 16px; }
 .shop-panel, .advisor-panel { padding: 19px; }
@@ -219,9 +225,14 @@ dialog::backdrop { background: #080c0ab8; backdrop-filter: blur(4px); }
   .run-strip, .owned-section, .shop-panel, .advisor-panel, .inventory-section { padding: 14px; }
   .run-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .owned-slots { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .owned-slots[data-layout="grid"] { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .owned-slots[data-layout="row"] { grid-template-columns: repeat(5, minmax(145px,1fr)); overflow-x: auto; padding-bottom: 6px; }
+  .owned-slots[data-layout="scroll"] { grid-auto-columns: minmax(165px,1fr); }
   .owned-slot { min-height: 155px; }
   .owned-slot:last-child:nth-child(odd) { grid-column: 1/-1; }
   .section-note { max-width: 130px; text-align: right; line-height: 1.35; }
+  .owned-options { align-items: end; gap: 8px; }
+  .owned-options .field { width: 120px; }
   .voucher-tile { grid-template-columns: 60px minmax(0,1fr); }
   .voucher-art { height: 66px; }
   .voucher-tile > .button { grid-column: 1/-1; }
