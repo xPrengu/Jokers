@@ -2,6 +2,10 @@ const STORAGE_KEY = 'jokermtt-builder-run-v1';
 const EDITIONS = ['Base', 'Foil', 'Holographic', 'Polychrome', 'Negative'];
 const PACK_TYPES = ['Joker', 'Prop', 'Ghost'];
 const HAND_FOCI = ['Balanced','High Card','Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush','Face Cards','Hearts','Diamonds','Clubs','Spades'];
+const TARGET_RANKS = ['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
+const TARGET_SUITS = ['Spades','Hearts','Clubs','Diamonds'];
+const TARGET_ENHANCEMENTS = ['Base','Score','Mult','Lucky','Glass','Steel','Gold','Stone','Wild','Shadow','Quantum','Tump','Beast Tamer','Other'];
+const SUIT_SYMBOLS = {Spades:'♠',Hearts:'♥',Clubs:'♣',Diamonds:'♦'};
 const SPECIAL_STAGES = new Set(['3-3','8-3','12-3']);
 
 let library = [];
@@ -31,6 +35,7 @@ function freshState(runNumber = 1) {
     handFocus: 'Balanced',
     deckSize: 52,
     deckNotes: '',
+    deckTargets: [],
     rerollCost: 5,
     ownedLayout: 'row',
     baseSlots: 5,
@@ -58,6 +63,7 @@ function normalizeState(value) {
   result.handFocus = HAND_FOCI.includes(result.handFocus) ? result.handFocus : 'Balanced';
   result.deckSize = clamp(result.deckSize, 1, 208, 52);
   result.deckNotes = String(result.deckNotes || '').slice(0, 180);
+  result.deckTargets = Array.isArray(result.deckTargets) ? result.deckTargets.slice(0,20).filter(target => target && TARGET_RANKS.includes(target.rank) && TARGET_SUITS.includes(target.suit)).map(target => ({rank:target.rank,suit:target.suit,enhancement:TARGET_ENHANCEMENTS.includes(target.enhancement)?target.enhancement:'Base'})) : [];
   result.rerollCost = clamp(result.rerollCost, 0, 999, 5);
   result.baseSlots = clamp(result.baseSlots, 1, 12, 5);
   delete result.blind;
@@ -166,9 +172,19 @@ function renderRun() {
   $('#deckNotesInput').value = state.deckNotes;
   $('#shopRound').textContent = state.stage;
   $('#goalSummary').textContent = state.goal;
+  renderTargetTracker();
   const milestonePending = currentMilestone() && !milestoneOffers().resolved;
   $('#nextRound').disabled = milestonePending;
   $('#nextRound').title = milestonePending ? 'Enter all three Rare–Legendary choices and take one before advancing.' : '';
+}
+
+function targetCardName(target) { return `${target.rank}${SUIT_SYMBOLS[target.suit] || ''}`; }
+
+function renderTargetTracker() {
+  const list = $('#targetCardList');
+  if (!list) return;
+  $('#targetCardCount').textContent = `${state.deckTargets.length} / 20`;
+  list.innerHTML = state.deckTargets.length ? state.deckTargets.map((target,index) => `<span class="target-chip"><strong>${esc(targetCardName(target))}</strong> · ${esc(target.enhancement)}<button type="button" data-remove-target="${index}" aria-label="Remove ${esc(targetCardName(target))} from tracked cards">×</button></span>`).join('') : '<span class="target-empty">No key cards tracked. Add your important ranks and suits to get exact target names.</span>';
 }
 
 function renderOwned() {
@@ -205,7 +221,10 @@ function renderPacks() {
 
 function renderInventory() {
   const items = state.inventory;
-  $('#inventoryList').innerHTML = items.length ? items.map((item, index) => `<article class="inventory-card ${item.spent ? 'spent' : ''}"><strong>${esc(item.name)}</strong><small>${esc(item.type)}${item.spent ? ' · used' : ''}</small><p>${esc(item.description || '')}</p><button class="button button-quiet" type="button" data-toggle-inventory="${index}">${item.spent ? 'Mark available' : 'Mark used'}</button></article>`).join('') : '<div class="inventory-empty">Pack picks will be saved here. The advisor uses deck size, hand plan, and notes to rank them; it does not alter a card-by-card deck unless you update the run details.</div>';
+  $('#inventoryList').innerHTML = items.length ? items.map((item, index) => {
+    const guide = !item.spent && item.type === 'Prop' ? targetAdvice(cardById(item.cardId) || item) : null;
+    return `<article class="inventory-card ${item.spent ? 'spent' : ''}"><strong>${esc(item.name)}</strong><small>${esc(item.type)}${item.spent ? ' · used' : ''}</small><p>${esc(item.description || '')}</p>${guide ? `<p class="inventory-target"><strong>Suggested target:</strong> ${esc(guide.targets)}. ${esc(guide.reason)} <small>${esc(guide.basis)}</small></p>` : ''}<button class="button button-quiet" type="button" data-toggle-inventory="${index}">${item.spent ? 'Mark available' : 'Mark used'}</button></article>`;
+  }).join('') : '<div class="inventory-empty">Pack picks will be saved here. Track key ranks and suits above to get exact card targets for Prop recommendations.</div>';
 }
 
 function extractRoles(card) {
@@ -315,6 +334,91 @@ function ownedJokerValue(card, slot, teamProfile) {
   return value;
 }
 
+function rankValue(rank) { return ({A:14,K:13,Q:12,J:11,10:10,9:9,8:8,7:7,6:6,5:5,4:4,3:3,2:2})[rank] || 2; }
+
+function targetSynergy() {
+  const ranks = Object.fromEntries(TARGET_RANKS.map(rank => [rank, 0]));
+  const suits = Object.fromEntries(TARGET_SUITS.map(suit => [suit, 0]));
+  const aliases = [
+    ['A',/\baces?\b/],['K',/\bkings?\b/],['Q',/\bqueens?\b/],['J',/\bjacks?\b/],
+    ['10',/\b10s?\b|\btens?\b/],['9',/\b9s?\b|\bnines?\b/],['8',/\b8s?\b|\beights?\b/],
+    ['7',/\b7s?\b|\bsevens?\b/],['6',/\b6s?\b|\bsixes?\b/],['5',/\b5s?\b|\bfives?\b/],
+    ['4',/\b4s?\b|\bfours?\b/],['3',/\b3s?\b|\bthrees?\b/],['2',/\b2s?\b|\btwos?\b/]
+  ];
+  for (const joker of ownedCards()) {
+    const text = `${joker.name} ${joker.description} ${joker.related || ''}`.toLowerCase();
+    for (const [rank,pattern] of aliases) if (pattern.test(text)) ranks[rank] += 4.2;
+    if (/face cards?|\bjqk\b/.test(text)) for (const rank of ['J','Q','K']) ranks[rank] += 2.6;
+    if (/odd rank|odd-numbered/.test(text)) for (const rank of ['A','9','7','5','3']) ranks[rank] += 1.5;
+    if (/even rank|even-numbered/.test(text)) for (const rank of ['10','8','6','4','2']) ranks[rank] += 1.5;
+    if (/fibonacci/.test(text)) for (const rank of ['A','8','5','3','2']) ranks[rank] += 1.6;
+    for (const suit of TARGET_SUITS) if (new RegExp(`\\b${suit.toLowerCase()}s?\\b`).test(text)) suits[suit] += 2.3;
+    if (/diamonds? or hearts?/.test(text)) { suits.Diamonds += 1.8; suits.Hearts += 1.8; }
+    if (/clubs? or spades?/.test(text)) { suits.Clubs += 1.8; suits.Spades += 1.8; }
+  }
+  const focus = String(state.handFocus || '').toLowerCase();
+  if (focus === 'face cards') for (const rank of ['J','Q','K']) ranks[rank] += 1.6;
+  if (focus === 'high card') ranks.A += 1.25;
+  if (focus === 'straight' || focus === 'straight flush') for (const rank of ['7','8','9','10','J']) ranks[rank] += .65;
+  for (const suit of TARGET_SUITS) if (focus === suit.toLowerCase()) suits[suit] += 2.8;
+  const notes = String(state.deckNotes || '').toLowerCase();
+  for (const [rank,pattern] of aliases) if (pattern.test(notes)) ranks[rank] += 3;
+  for (const suit of TARGET_SUITS) if (new RegExp(`\\b${suit.toLowerCase()}s?\\b`).test(notes)) suits[suit] += 2;
+  return {ranks,suits};
+}
+
+function targetAdvice(card) {
+  if (!card || card.type !== 'Prop') return null;
+  const text = `${card.name} ${card.description || ''} ${card.related || ''}`.toLowerCase();
+  if (!/(selected cards?|select \d+ cards?|card into|cards into|playing card|enhances? up to|rank of up to)/.test(text)) return null;
+  const metamorphosis = /metamorphosis/.test(text);
+  const destruction = /death festival/.test(text);
+  const rankUp = /sprout mark/.test(text);
+  const lucky = /luck talisman/.test(text);
+  const targetSuit = ({'spades conversion':'Spades','hearts conversion':'Hearts','clubs conversion':'Clubs','diamond conversion':'Diamonds'})[card.name.toLowerCase()];
+  const countMatch = text.match(/(?:up to|converts?|turns|selects?)\s+(\d+)\s+(?:selected\s+)?(?:playing\s+)?cards?/);
+  const count = metamorphosis ? 2 : Math.min(3,Number(countMatch?.[1]) || 1);
+  const synergy = targetSynergy();
+  const candidates = state.deckTargets.length ? state.deckTargets.map((target,index)=>({...target,index,tracked:true})) : TARGET_RANKS.flatMap(rank=>TARGET_SUITS.map(suit=>({rank,suit,enhancement:'Base',tracked:false})));
+  const destinationRank = rank => ({'2':'3','3':'4','4':'5','5':'6','6':'7','7':'8','8':'9','9':'10','10':'J','J':'Q','Q':'K','K':'A','A':'A'})[rank] || rank;
+  const score = target => {
+    let value = synergy.ranks[target.rank] + synergy.suits[target.suit] + rankValue(target.rank)*.035;
+    if (target.enhancement !== 'Base') value -= .8;
+    if (lucky && target.enhancement === 'Lucky') value -= 20;
+    if (destruction) value = -synergy.ranks[target.rank] - synergy.suits[target.suit] - rankValue(target.rank)*.11 + (target.enhancement === 'Base' ? .25 : 0);
+    if (targetSuit) value += target.suit === targetSuit ? -3 : 1.1;
+    if (rankUp) value += synergy.ranks[destinationRank(target.rank)] - synergy.ranks[target.rank] + (target.rank === 'Q' && synergy.ranks.K ? 1 : 0);
+    return value;
+  };
+  const ranked = candidates.map(target=>({...target,score:score(target)})).sort((a,b)=>b.score-a.score || rankValue(b.rank)-rankValue(a.rank) || TARGET_SUITS.indexOf(a.suit)-TARGET_SUITS.indexOf(b.suit));
+  let picks;
+  if (metamorphosis && ranked.length > 1) {
+    const source = [...ranked].sort((a,b)=>a.score-b.score || rankValue(a.rank)-rankValue(b.rank))[0];
+    const donor = ranked.find(target=>target.rank!==source.rank || target.suit!==source.suit) || ranked[1];
+    picks = [source,donor];
+  } else picks = ranked.filter(target=>!(lucky && target.enhancement==='Lucky')).slice(0,count);
+  if (!picks.length) return null;
+  const names = picks.map(target=>targetCardName(target));
+  const targetText = metamorphosis ? `${names[0]} → ${names[1]} (source → donor)` : names.join(' + ');
+  let reason;
+  if (lucky) {
+    const rankMatch = ownedCards().map(joker=>joker.name).filter((_,index)=>{
+      const target = picks[0];
+      const txt = `${ownedCards()[index]?.name || ''} ${ownedCards()[index]?.description || ''}`.toLowerCase();
+      const aliases = {A:/\baces?\b/,K:/\bkings?\b/,Q:/\bqueens?\b/,J:/\bjacks?\b/};
+      return (aliases[target.rank]?.test(txt) || /face cards?|\bjqk\b/.test(txt) && ['J','Q','K'].includes(target.rank));
+    });
+    const targetRankName = ({A:'Aces',K:'Kings',Q:'Queens',J:'Jacks'})[picks[0].rank] || `${picks[0].rank}s`;
+    reason = rankMatch.length ? `Best fit: ${rankMatch.slice(0,2).join(' and ')} reward ${targetRankName}. Lucky pays off when the card scores, so favor the rank your build scores most often.` : `Lucky has no rank requirement. Use it on a card that scores often; rank and suit are ranked from your hand plan and deck notes, with higher ranks used as a tie-break.`;
+  } else if (destruction) reason = 'Remove a low-value card outside your main rank and suit plan; the planner avoids cards your Jokers reward.';
+  else if (targetSuit) reason = `This converts to ${targetSuit}. The targets avoid that suit where possible and favor ranks your current build rewards.`;
+  else if (rankUp) reason = 'The best target is the card whose next rank strengthens your current rank synergies; the planner favors Q → K when Kings are rewarded.';
+  else if (metamorphosis) reason = 'Turn the least useful source into the best rank/suit target already supported by your build.';
+  else reason = 'These are your strongest candidate scoring cards based on Joker synergies, hand focus, and deck notes.';
+  const basis = state.deckTargets.length ? 'Ranked from your tracked deck cards.' : 'Estimate from the current build; confirm the suggested card is still in your deck.';
+  return {targets:targetText,reason,basis,tracked:Boolean(state.deckTargets.length),count};
+}
+
 function scoreConsumable(card) {
   const text = `${card.name} ${card.description} ${card.related || ''}`.toLowerCase();
   const build = profileFor(ownedCards());
@@ -337,6 +441,8 @@ function scoreConsumable(card) {
   if (/\$\s*\d|money|earn|sell value/.test(text)) { score += state.goal === 'Build economy' || state.money < 10 ? .8 : .35; reasons.push('supports your cash plan'); }
   if (/x\s*\d+(?:\.\d+)?\s*mult|\+\s*\d+\s*mult|\+\s*\d+\s*scores?/.test(text)) { score += .35; reasons.push('offers a direct scoring improvement'); }
   if (textFocusMatch(card)) { score += .75; reasons.push(`aligns with the ${state.handFocus} plan or deck notes`); }
+  const targetPlan = targetAdvice(card);
+  if (targetPlan) reasons.push(`target plan: ${targetPlan.targets}`);
   if (/destroy all other joker|destroy all other jokers/.test(text) && ownedCards().length > 0) { score -= Math.min(4, ownedCards().length * 1.15); reasons.push('high risk: it destroys your other Jokers'); }
   if (/random/.test(text) && !/creates? .*joker|legendary/.test(text)) { score -= .15; reasons.push('outcome is partly random'); }
   return {score:Math.max(0,Math.min(10,score)),reasons:reasons.length?reasons:['limited match to the current run plan']};
@@ -443,8 +549,30 @@ function buildRecommendation() {
 }
 
 function recommendationButton(action, primary = false) {
-  const attrs = action.kind==='buy' ? `data-advisor-buy="${action.index}"` : action.kind==='replace' ? `data-advisor-replace="${action.index}" data-advisor-slot="${action.slotIndex}"` : action.kind==='pack' || action.kind==='pack-open' ? `data-advisor-pack="${action.index}"` : action.kind==='pack-picks' ? `data-advisor-picks="${action.index}"` : action.kind==='reroll' ? 'data-advisor-reroll="true"' : action.kind==='advance' ? 'data-advisor-advance="true"' : action.kind==='milestone' ? `data-advisor-milestone="${action.index}"` : '';
+  const attrs = action.kind==='buy' ? `data-advisor-buy="${action.index}"` : action.kind==='replace' ? `data-advisor-replace="${action.index}" data-advisor-slot="${action.slotIndex}"` : action.kind==='pack' || action.kind==='pack-open' ? `data-advisor-pack="${action.index}"` : action.kind==='pack-picks' ? `data-advisor-picks="${action.index}"` : action.kind==='reroll' ? 'data-advisor-reroll="true"' : action.kind==='advance' ? 'data-advisor-advance="true"' : action.kind==='milestone' ? `data-advisor-milestone="${action.index}"` : action.kind==='input' ? 'data-advisor-input="true"' : '';
   return attrs ? `<button class="button ${primary?'button-primary':'button-quiet'} advisor-action" ${attrs} type="button">${esc(action.label)}</button>` : '';
+}
+
+function activePropCards() {
+  const cards = [];
+  for (const item of state.inventory.filter(item=>item.type==='Prop'&&!item.spent)) cards.push(cardById(item.cardId) || item);
+  for (const pack of state.shop.packs.filter(pack=>pack.type==='Prop'&&pack.status==='open')) {
+    for (const id of pack.options) { const card=id&&cardById(id); if(card?.type==='Prop')cards.push(card); }
+  }
+  return [...new Map(cards.filter(card=>card&&card.type==='Prop').map(card=>[card.id||card.name,card])).values()];
+}
+
+function renderRecommendationDock(best) {
+  const action = best || {label:'Add the visible shop options',detail:'Record the Jokers and pack prices to compare buying, packs, rerolling, and saving.'};
+  const props = activePropCards().map(card=>({card,guide:targetAdvice(card)})).filter(row=>row.guide).slice(0,2);
+  const targetNote = props.length ? `<p class="dock-target-note"><strong>Prop target:</strong> ${props.map(({card,guide})=>`${esc(card.name)} → ${esc(guide.targets)}`).join(' · ')}</p>` : '';
+  $('#recommendationDock').innerHTML = `<div class="dock-copy"><p class="eyebrow">RECOMMENDED NEXT MOVE · ${esc(state.stage)}</p><strong>${esc(action.label)}</strong><small>${esc(action.detail || '')}</small></div>${best ? recommendationButton(best,true) : '<span class="dock-awaiting">Waiting for shop details</span>'}${targetNote}`;
+}
+
+function renderPropTargetSection() {
+  const entries = activePropCards().map(card=>({card,guide:targetAdvice(card)})).filter(row=>row.guide).slice(0,4);
+  if (!entries.length) return '<section class="advisor-block"><h3>Prop target advice</h3><p class="muted">Record a Prop pack choice or keep an unused Prop card in inventory to get a ranked target. Track key cards in Strategy and deck details for exact picks.</p></section>';
+  return `<section class="advisor-block"><h3>Prop target advice</h3>${entries.map(({card,guide})=>`<div class="prop-target-block"><strong>${esc(card.name)} · target ${esc(guide.targets)}</strong><p>${esc(guide.reason)}</p><small>${esc(guide.basis)}</small></div>`).join('')}</section>`;
 }
 
 function renderAdvisor() {
@@ -460,7 +588,8 @@ function renderAdvisor() {
   const hasRecordedOffer = state.shop.jokers.some(offer=>Boolean(offer.cardId));
   const noInfo = !hasRecordedOffer && !currentMilestone() ? '<p class="advisor-warning">No Joker offers are recorded. Add the shop Jokers you see to compare Buy, Reroll, Pack, and Save accurately.</p>' : '';
   const emptyAlternatives = currentMilestone() && !milestoneOffers().resolved ? 'Enter all three Rare–Legendary choices, then take one before advancing.' : 'The next stage remains available if you decide to save.';
-  $('#advisorContent').innerHTML = `<section class="decision-card"><p class="eyebrow">BEST NEXT MOVE · ${esc(state.stage)}</p><h3>${esc(best?.label || 'Record this shop')}</h3><p>${esc(best?.detail || 'Add the cards and prices shown in the shop to compare your options.')}</p><div class="decision-meta"><span>${confidence}</span><strong>${best ? `${best.score.toFixed(1)} strategic fit` : ''}</strong></div>${recommendationButton(best,true)}${noInfo}${milestoneHint}</section><section class="advisor-block"><h3>Other options</h3><div class="alternative-list">${alternatives || `<p class="muted">${emptyAlternatives}</p>`}</div></section><section class="advisor-block"><h3>Build coverage</h3><div class="role-list">${coverage}</div><p class="profile-summary">Plan: ${esc(state.handFocus)} · ${state.deckSize} cards${state.deckNotes?` · notes: ${esc(state.deckNotes)}`:''} · ${decision.freeSlot} open Joker slot${decision.freeSlot===1?'':'s'}</p></section><details class="memory-block"><summary>Run memory · ${state.strategyLog.length} saved stage decisions</summary><div class="memory-list">${memory}</div></details>`;
+  $('#advisorContent').innerHTML = `<section class="decision-card"><p class="eyebrow">BEST NEXT MOVE · ${esc(state.stage)}</p><h3>${esc(best?.label || 'Record this shop')}</h3><p>${esc(best?.detail || 'Add the cards and prices shown in the shop to compare your options.')}</p><div class="decision-meta"><span>${confidence}</span><strong>${best ? `${best.score.toFixed(1)} strategic fit` : ''}</strong></div>${recommendationButton(best,true)}${noInfo}${milestoneHint}</section>${renderPropTargetSection()}<section class="advisor-block"><h3>Other options</h3><div class="alternative-list">${alternatives || `<p class="muted">${emptyAlternatives}</p>`}</div></section><section class="advisor-block"><h3>Build coverage</h3><div class="role-list">${coverage}</div><p class="profile-summary">Plan: ${esc(state.handFocus)} · ${state.deckSize} cards${state.deckNotes?` · notes: ${esc(state.deckNotes)}`:''} · ${decision.freeSlot} open Joker slot${decision.freeSlot===1?'':'s'}</p></section><details class="memory-block"><summary>Run memory · ${state.strategyLog.length} saved stage decisions</summary><div class="memory-list">${memory}</div></details>`;
+  renderRecommendationDock(best);
 }
 
 function openPicker(context) {
@@ -558,7 +687,8 @@ function renderPackDialog() {
   const rows = pack.options.map((id, optionIndex) => {
     const card = id && cardById(id);
     const selected = pack.selected.includes(optionIndex);
-    return `<div class="pack-choice-row ${selected ? 'selected' : ''} ${recommended.has(optionIndex) ? 'advisor-pick' : ''}"><button class="choice-check" type="button" data-toggle-pack-choice="${optionIndex}" aria-label="${selected ? 'Unselect' : 'Select'} option ${optionIndex + 1}">${selected ? '✓' : optionIndex + 1}</button><div class="choice-info"><strong>${card ? esc(card.name) : `Empty choice ${optionIndex + 1}`}${card&&recommended.has(optionIndex)?' · Advisor pick':''}</strong><small>${card ? `${esc(card.type)}${card.rarity ? ` · ${esc(card.rarity)}` : ''} · ${esc(card.description)}` : 'Pick a card from the searchable library.'}</small></div><button class="button button-quiet" type="button" data-pick-pack-option="${optionIndex}">${card ? 'Change' : 'Choose card'}</button></div>`;
+    const guide = card?.type === 'Prop' ? targetAdvice(card) : null;
+    return `<div class="pack-choice-row ${selected ? 'selected' : ''} ${recommended.has(optionIndex) ? 'advisor-pick' : ''}"><button class="choice-check" type="button" data-toggle-pack-choice="${optionIndex}" aria-label="${selected ? 'Unselect' : 'Select'} option ${optionIndex + 1}">${selected ? '✓' : optionIndex + 1}</button><div class="choice-info"><strong>${card ? esc(card.name) : `Empty choice ${optionIndex + 1}`}${card&&recommended.has(optionIndex)?' · Advisor pick':''}</strong><small>${card ? `${esc(card.type)}${card.rarity ? ` · ${esc(card.rarity)}` : ''} · ${esc(card.description)}` : 'Pick a card from the searchable library.'}</small>${guide ? `<small class="choice-target">Suggested playing card: ${esc(guide.targets)} · ${esc(guide.reason)} ${esc(guide.basis)}</small>` : ''}</div><button class="button button-quiet" type="button" data-pick-pack-option="${optionIndex}">${card ? 'Change' : 'Choose card'}</button></div>`;
   }).join('');
   $('#packDialogContent').innerHTML = `<div class="pack-config-row"><label class="field"><span>Choices shown</span><input type="number" min="1" max="8" step="1" data-dialog-pack-field="offerCount" value="${pack.offerCount}"></label><label class="field"><span>Choose</span><input type="number" min="1" max="${pack.offerCount}" step="1" data-dialog-pack-field="chooseCount" value="${pack.chooseCount}"></label></div><p class="pack-instructions">Choose exactly ${pack.chooseCount} of ${pack.offerCount} ${pack.type} cards. This pack accepts ${pack.type} cards only.</p><div class="pack-choice-list">${rows}</div><div class="pack-dialog-footer"><small>${pack.selected.length} / ${pack.chooseCount} selected · pack cost already recorded</small><div class="pack-footer-actions"><button class="button button-quiet" id="skipPack" type="button">Skip picks</button><button class="button button-primary" id="finishPack" type="button">Record selection</button></div></div>`;
 }
@@ -666,6 +796,30 @@ function advanceStage() {
   persist();render();showToast(`Stage ${state.stage} started. Your acquired Jokers and run memory stay.`);
 }
 
+function handleAdvisorAction(event) {
+  const buy=event.target.closest('[data-advisor-buy]');
+  const replace=event.target.closest('[data-advisor-replace]');
+  const pack=event.target.closest('[data-advisor-pack]');
+  const picks=event.target.closest('[data-advisor-picks]');
+  const reroll=event.target.closest('[data-advisor-reroll]');
+  const advance=event.target.closest('[data-advisor-advance]');
+  const milestone=event.target.closest('[data-advisor-milestone]');
+  const input=event.target.closest('[data-advisor-input]');
+  if(buy)return buyJoker(Number(buy.dataset.advisorBuy));
+  if(replace)return performReplacement(Number(replace.dataset.advisorReplace),Number(replace.dataset.advisorSlot));
+  if(pack)return openPack(Number(pack.dataset.advisorPack));
+  if(picks){
+    const index=Number(picks.dataset.advisorPicks);const target=state.shop.packs[index];
+    if(!target)return;
+    target.selected=target.options.map((id,optionIndex)=>({id,optionIndex})).filter(item=>item.id&&cardById(item.id)?.type===target.type).map(item=>item.optionIndex).slice(0,target.chooseCount);
+    persist();activePackIndex=index;renderPackDialog();$('#packDialog').showModal();return;
+  }
+  if(reroll)return $('#rerollButton').click();
+  if(advance)return advanceStage();
+  if(milestone)return takeMilestone(Number(milestone.dataset.advisorMilestone));
+  if(input){$('#milestonePanel').scrollIntoView({behavior:'smooth',block:'center'});return;}
+}
+
 function bindEvents() {
   $('#newRun').addEventListener('click', () => {
     if (!confirm('Start a new run? This clears the current run from this browser. Export it first if you want to keep a copy.')) return;
@@ -682,6 +836,16 @@ function bindEvents() {
   $('#handFocusInput').addEventListener('change', event => { state.handFocus=HAND_FOCI.includes(event.target.value)?event.target.value:'Balanced';persist();renderAdvisor(); });
   $('#deckSizeInput').addEventListener('change', event => { state.deckSize=clamp(event.target.value,1,208,52);persist();renderRun();renderAdvisor(); });
   $('#deckNotesInput').addEventListener('input', event => { state.deckNotes=String(event.target.value||'').slice(0,180);persist();renderAdvisor(); });
+  $('#addTargetCard').addEventListener('click', () => {
+    if (state.deckTargets.length >= 20) return showToast('Track up to 20 key playing cards. Remove one first to add another.');
+    state.deckTargets.push({rank:$('#targetRankInput').value,suit:$('#targetSuitInput').value,enhancement:$('#targetEnhancementInput').value});
+    persist();render();showToast('Card added to the target planner');
+  });
+  $('#targetCardList').addEventListener('click', event => {
+    const remove=event.target.closest('[data-remove-target]');
+    if(!remove)return;
+    state.deckTargets.splice(Number(remove.dataset.removeTarget),1);persist();render();
+  });
   $('#rerollCost').addEventListener('change', event => { state.rerollCost=Math.max(0,Number(event.target.value)||0);persist();renderAdvisor(); });
   $('#ownedLayoutInput').addEventListener('change', event => { state.ownedLayout = event.target.value; persist(); renderOwned(); });
   $('#baseSlotsInput').addEventListener('change', event => {
@@ -704,27 +868,8 @@ function bindEvents() {
     state.shop.jokers = state.shop.jokers.map((offer,index) => ({cardId:null,price:Math.max(0,Number(offer.price)||(index===0?6:5)),purchased:false}));
     persist(); render(); showToast('Joker offers cleared for the reroll');
   });
-  $('#advisorContent').addEventListener('click', event => {
-    const buy=event.target.closest('[data-advisor-buy]');
-    const replace=event.target.closest('[data-advisor-replace]');
-    const pack=event.target.closest('[data-advisor-pack]');
-    const picks=event.target.closest('[data-advisor-picks]');
-    const reroll=event.target.closest('[data-advisor-reroll]');
-    const advance=event.target.closest('[data-advisor-advance]');
-    const milestone=event.target.closest('[data-advisor-milestone]');
-    if(buy)return buyJoker(Number(buy.dataset.advisorBuy));
-    if(replace)return performReplacement(Number(replace.dataset.advisorReplace),Number(replace.dataset.advisorSlot));
-    if(pack)return openPack(Number(pack.dataset.advisorPack));
-    if(picks){
-      const index=Number(picks.dataset.advisorPicks);const target=state.shop.packs[index];
-      if(!target)return;
-      target.selected=target.options.map((id,optionIndex)=>({id,optionIndex})).filter(item=>item.id&&cardById(item.id)?.type===target.type).map(item=>item.optionIndex).slice(0,target.chooseCount);
-      persist();activePackIndex=index;renderPackDialog();$('#packDialog').showModal();return;
-    }
-    if(reroll)return $('#rerollButton').click();
-    if(advance)return advanceStage();
-    if(milestone)return takeMilestone(Number(milestone.dataset.advisorMilestone));
-  });
+  $('#advisorContent').addEventListener('click', handleAdvisorAction);
+  $('#recommendationDock').addEventListener('click', handleAdvisorAction);
   $('#milestonePanel').addEventListener('click',event=>{
     const edit=event.target.closest('[data-milestone-edit]');const take=event.target.closest('[data-milestone-take]');
     if(edit)return openPicker({kind:'milestone',index:Number(edit.dataset.milestoneEdit)});
@@ -906,4 +1051,3 @@ async function start() {
 }
 
 start();
-

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#111816">
   <meta name="description" content="Track JokerMTT runs, shop offers, Jokers, and booster pack picks.">
   <title>JokerMTT Builder</title>
-  <link rel="stylesheet" href="./styles.css?v=20261213-5">
-  <script defer src="./app.js?v=20261213-5"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261213-6">
+  <script defer src="./app.js?v=20261213-6"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -33,15 +33,32 @@
           </div>
           <span class="run-badge" id="runBadge">RUN 01</span>
         </div>
-        <div class="run-fields">
+        <div class="run-fields primary-run-fields">
           <label class="field"><span>Stage (ante-round)</span><input id="stageInput" type="text" inputmode="numeric" placeholder="1-1" pattern="(?:[1-9]|1[0-2])-[1-3]" aria-describedby="stageHelp"><small id="stageHelp">Enter 1-1 through 12-3</small></label>
           <label class="field currency-field"><span>Coins / gold</span><span class="money-input"><b>$</b><input id="moneyInput" type="number" min="0" step="1" inputmode="numeric"></span></label>
+        </div>
+        <details class="run-options">
+          <summary>Strategy and deck details <span class="muted">Goal, hand plan, and key target cards</span></summary>
+          <div class="run-fields secondary-run-fields">
           <label class="field"><span>Goal</span><select id="goalInput"><option>E+ damage</option><option>Survive next round</option><option>Build economy</option><option>Scale long term</option></select></label>
           <label class="field"><span>Hand / deck plan</span><select id="handFocusInput"></select></label>
           <label class="field"><span>Cards remaining</span><input id="deckSizeInput" type="number" min="1" max="208" step="1" inputmode="numeric"></label>
           <label class="field deck-notes-field"><span>Deck notes (optional)</span><input id="deckNotesInput" type="text" maxlength="180" placeholder="e.g. mostly Queens and Hearts"></label>
-        </div>
+          </div>
+          <div class="target-tracker">
+            <div class="target-tracker-heading"><div><strong>Key playing cards</strong><small>Track cards that matter to your plan. Prop advice will name exact targets here.</small></div><span class="target-count" id="targetCardCount">0 / 20</span></div>
+            <div class="target-entry">
+              <label class="field"><span>Rank</span><select id="targetRankInput"><option>A</option><option>K</option><option>Q</option><option>J</option><option>10</option><option>9</option><option>8</option><option>7</option><option>6</option><option>5</option><option>4</option><option>3</option><option>2</option></select></label>
+              <label class="field"><span>Suit</span><select id="targetSuitInput"><option>Spades</option><option>Hearts</option><option>Clubs</option><option>Diamonds</option></select></label>
+              <label class="field target-enhancement"><span>Current card</span><select id="targetEnhancementInput"><option>Base</option><option>Score</option><option>Mult</option><option>Lucky</option><option>Glass</option><option>Steel</option><option>Gold</option><option>Stone</option><option>Wild</option><option>Shadow</option><option>Quantum</option><option>Tump</option><option>Beast Tamer</option><option>Other</option></select></label>
+              <button class="button button-quiet" id="addTargetCard" type="button">＋ Track card</button>
+            </div>
+            <div id="targetCardList" class="target-card-list"></div>
+          </div>
+        </details>
       </section>
+
+      <section id="recommendationDock" class="recommendation-dock panel" aria-label="Current recommendation" aria-live="polite"></section>
 
       <section class="owned-section panel">
         <div class="section-heading">
@@ -97,4 +114,3 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
-
