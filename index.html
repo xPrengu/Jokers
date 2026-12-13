@@ -43,9 +43,14 @@
       <section class="owned-section panel">
         <div class="section-heading">
           <div><p class="eyebrow">YOUR CURRENT BUILD</p><h2>Acquired Jokers</h2></div>
-          <div class="owned-options"><label class="field compact"><span>Joker layout</span><select id="ownedLayoutInput"><option value="row">Row</option><option value="grid">Grid</option><option value="scroll">Scrollable row</option></select></label><span class="section-note" id="slotNote">Jokers stay until sold or New Run</span></div>
+          <div class="owned-options"><label class="field compact"><span>Joker layout</span><select id="ownedLayoutInput"><option value="row">Row</option><option value="grid">Grid</option><option value="scroll">Scrollable row</option></select></label><label class="field compact"><span>Base slots</span><input id="baseSlotsInput" type="number" min="1" max="12" step="1" value="5" aria-label="Base Joker slots"></label><span class="section-note" id="slotNote">Negative editions add slots</span></div>
         </div>
         <div id="ownedSlots" class="owned-slots" aria-live="polite"></div>
+      </section>
+
+      <section class="score-calculator panel" aria-label="Manual score estimate">
+        <div class="score-copy"><p class="eyebrow">QUICK CALCULATOR</p><h2>Hand score estimate</h2><p>Enter the Chips and final Mult you expect after effects resolve.</p></div>
+        <div class="score-fields"><label class="field"><span>Chips</span><input id="scoreChipsInput" type="number" min="0" step="any" value="0" inputmode="decimal"></label><span class="score-times" aria-hidden="true">×</span><label class="field"><span>Final Mult</span><input id="scoreMultInput" type="number" min="0" step="any" value="1" inputmode="decimal"></label><div class="score-result"><span>Estimated score</span><strong id="scoreTotal">0</strong><small id="scoreTargetStatus">Chips × Mult · manual estimate</small></div></div>
       </section>
 
       <div class="shop-layout">
@@ -55,19 +60,12 @@
             <div class="reroll-control"><label class="field compact"><span>Reroll</span><span class="money-input"><b>$</b><input id="rerollCost" type="number" min="0" step="1" value="5"></span></label><button class="button button-quiet" id="rerollButton" type="button">↻ Reroll</button></div>
           </div>
 
-          <div class="shop-subhead"><span>Joker offers</span><span class="line"></span><span class="muted">Select an offer to record it</span></div>
+          <div class="shop-subhead"><span>Joker offers</span><span class="line"></span><span class="muted">Select an offer to record it</span><button class="text-button" id="addJokerOffer" type="button">＋ Add offer</button></div>
           <div id="jokerOffers" class="joker-offers"></div>
 
-          <div class="shop-subhead shop-subhead-spaced"><span>Voucher</span><span class="line"></span><span class="muted">Optional shop item</span></div>
-          <article class="voucher-tile item-tile">
-            <div class="voucher-art"><span>✦</span><small>VOUCHER</small></div>
-            <div class="item-main"><label class="field"><span>Offer name</span><input id="voucherName" type="text" placeholder="Add voucher name"></label><label class="field"><span>Cost</span><span class="money-input"><b>$</b><input id="voucherPrice" type="number" min="0" step="1"></span></label></div>
-            <button class="button button-buy" id="buyVoucher" type="button">Buy voucher</button>
-          </article>
-
-          <div class="shop-subhead shop-subhead-spaced"><span>Booster packs</span><span class="line"></span><span class="muted">Set any offer count and pick count</span></div>
+          <div class="shop-subhead shop-subhead-spaced"><span>Booster packs</span><span class="line"></span><span class="muted">Joker · Prop · Ghost packs only</span><button class="text-button" id="addPackOffer" type="button">＋ Add pack</button></div>
           <div id="packOffers" class="pack-offers"></div>
-          <div class="shop-footer"><span class="muted">Owned Jokers persist between rounds until sold or New Run.</span><button class="button button-primary" id="nextRound" type="button">Next round <span aria-hidden="true">››</span></button></div>
+          <div class="shop-footer"><span class="muted">Next round refreshes shop offers. Your Jokers and recorded pack cards stay with the run.</span><button class="button button-primary" id="nextRound" type="button">Next round <span aria-hidden="true">››</span></button></div>
         </section>
 
         <aside class="advisor-panel panel" aria-label="Build guidance">
@@ -79,7 +77,7 @@
       </div>
 
       <section class="inventory-section panel">
-        <div class="section-heading"><div><p class="eyebrow">PACK RESULTS</p><h2>Prop and Ghost cards</h2></div><span class="section-note">Recorded here when selected from a pack</span></div>
+        <div class="section-heading"><div><p class="eyebrow">PACK RESULTS</p><h2>Prop and Ghost cards</h2></div><span class="section-note">Mark cards used as you consume them</span></div>
         <div id="inventoryList" class="inventory-list"></div>
       </section>
       <p class="footer-note">Card names and effects are transcribed from the supplied Joker, Prop, and Ghost references. Use source page labels in the picker to check the original.</p>
@@ -90,7 +88,7 @@
     <div class="dialog-head"><div><p class="eyebrow">CARD LIBRARY</p><h2 id="pickerTitle">Choose a card</h2></div><button class="icon-button" id="closePicker" type="button" aria-label="Close picker">×</button></div>
     <div class="picker-controls"><label class="search-field"><span aria-hidden="true">⌕</span><input id="cardSearch" type="search" placeholder="Search names and effects" autocomplete="off"></label><select id="typeFilter" aria-label="Filter by card type"><option value="All">All card types</option><option value="Joker">Jokers</option><option value="Prop">Prop cards</option><option value="Ghost">Ghost cards</option><option value="Custom">Custom items</option></select><select id="rarityFilter" aria-label="Filter Jokers by rarity"><option value="All">All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Legendary</option></select></div>
     <div id="cardResults" class="card-results" aria-live="polite"></div>
-    <details class="custom-card-form"><summary>Add an unlisted pack choice</summary><div class="custom-fields"><label class="field"><span>Card name</span><input id="customName" type="text" maxlength="60"></label><label class="field"><span>Type</span><select id="customType"><option>Prop</option><option>Ghost</option><option>Joker</option><option>Other</option></select></label><label class="field custom-description"><span>Effect / note</span><textarea id="customDescription" rows="2" maxlength="260"></textarea></label><button class="button button-primary" id="addCustomCard" type="button">Add and select</button></div></details>
+    <details id="customCardForm" class="custom-card-form"><summary id="customCardSummary">Add an unlisted pack choice</summary><div class="custom-fields"><label class="field"><span>Card name</span><input id="customName" type="text" maxlength="60"></label><label class="field custom-description"><span>Effect / note</span><textarea id="customDescription" rows="2" maxlength="260"></textarea></label><button class="button button-primary" id="addCustomCard" type="button">Add and select</button></div></details>
   </dialog>
 
   <dialog id="packDialog" class="dialog-card pack-dialog">

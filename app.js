@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'jokermtt-builder-run-v1';
 const EDITIONS = ['Base', 'Foil', 'Holographic', 'Polychrome', 'Negative'];
+const PACK_TYPES = ['Joker', 'Prop', 'Ghost'];
 
 let library = [];
 let state = null;
@@ -12,8 +13,8 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const esc = (value = '') => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const byId = new Map();
 
-function blankPack(name, price = 4) {
-  return { name, price, offerCount: 3, chooseCount: 1, options: [null, null, null], selected: [], status: 'sealed' };
+function blankPack(type = 'Prop', price = 4) {
+  return { type, price, offerCount: 3, chooseCount: 1, options: [null, null, null], selected: [], status: 'sealed' };
 }
 
 function freshState(runNumber = 1) {
@@ -24,14 +25,15 @@ function freshState(runNumber = 1) {
     money: 9,
     goal: 'E+ damage',
     ownedLayout: 'row',
+    baseSlots: 5,
     owned: Array.from({length: 5}, () => null),
     shop: {
       jokers: [{cardId: null, price: 6, purchased: false}, {cardId: null, price: 5, purchased: false}],
-      voucher: {name: '', price: 10, purchased: false},
-      packs: [blankPack('Joker Pack'), blankPack('Item Pack')]
+      packs: [blankPack('Joker'), blankPack('Prop')]
     },
     inventory: [],
-    customCards: []
+    customCards: [],
+    scoreCalc: {chips: 0, mult: 1}
   };
 }
 
@@ -42,26 +44,29 @@ function normalizeState(value) {
   result.runNumber = Math.max(1, Number(result.runNumber) || 1);
   result.round = Math.max(1, Number(result.round) || 1);
   result.money = Math.max(0, Number(result.money) || 0);
+  result.baseSlots = clamp(result.baseSlots, 1, 12, 5);
   delete result.blind;
   if (result.goal === 'Survive next blind') result.goal = 'Survive next round';
   result.goal = ['E+ damage','Survive next round','Build economy','Scale long term'].includes(result.goal) ? result.goal : 'E+ damage';
   result.ownedLayout = ['row','grid','scroll'].includes(result.ownedLayout) ? result.ownedLayout : 'row';
-  result.owned = Array.isArray(result.owned) ? result.owned.slice(0, 12) : fallback.owned;
-  while (result.owned.length < 5) result.owned.push(null);
+  result.owned = Array.isArray(result.owned) ? result.owned.slice(0, 24) : fallback.owned;
+  while (result.owned.length < result.baseSlots) result.owned.push(null);
   result.shop = {...fallback.shop, ...(result.shop || {})};
-  result.shop.jokers = Array.isArray(result.shop.jokers) ? result.shop.jokers.slice(0, 2) : fallback.shop.jokers;
+  result.shop.jokers = Array.isArray(result.shop.jokers) ? result.shop.jokers.slice(0, 8) : fallback.shop.jokers;
   while (result.shop.jokers.length < 2) result.shop.jokers.push({cardId:null,price:6,purchased:false});
-  result.shop.voucher = {...fallback.shop.voucher, ...(result.shop.voucher || {})};
-  result.shop.packs = Array.isArray(result.shop.packs) ? result.shop.packs.slice(0, 2) : fallback.shop.packs;
-  while (result.shop.packs.length < 2) result.shop.packs.push(blankPack('Booster Pack'));
+  delete result.shop.voucher;
+  result.shop.packs = Array.isArray(result.shop.packs) ? result.shop.packs.slice(0, 8) : fallback.shop.packs;
+  while (result.shop.packs.length < 2) result.shop.packs.push(blankPack(result.shop.packs.length === 0 ? 'Joker' : 'Prop'));
   result.shop.packs = result.shop.packs.map(pack => {
     const offerCount = clamp(pack.offerCount, 1, 8, 3);
     const options = Array.isArray(pack.options) ? pack.options.slice(0, offerCount) : [];
     while (options.length < offerCount) options.push(null);
-    return {...blankPack('Booster Pack'), ...pack, offerCount, chooseCount: clamp(pack.chooseCount, 1, offerCount, 1), options, selected: Array.isArray(pack.selected) ? pack.selected.filter(n => Number.isInteger(n) && n >= 0 && n < offerCount) : [], status: ['sealed','open','done'].includes(pack.status) ? pack.status : 'sealed'};
+    const migratedType = PACK_TYPES.includes(pack.type) ? pack.type : /ghost/i.test(pack.name || '') ? 'Ghost' : /joker/i.test(pack.name || '') ? 'Joker' : 'Prop';
+    return {...blankPack(migratedType), type:migratedType, price:Math.max(0,Number(pack.price)||0), offerCount, chooseCount: clamp(pack.chooseCount, 1, offerCount, 1), options, selected: Array.isArray(pack.selected) ? pack.selected.filter(n => Number.isInteger(n) && n >= 0 && n < offerCount) : [], status: ['sealed','open','done'].includes(pack.status) ? pack.status : 'sealed'};
   });
   result.inventory = Array.isArray(result.inventory) ? result.inventory : [];
   result.customCards = Array.isArray(result.customCards) ? result.customCards : [];
+  result.scoreCalc = {chips:Math.max(0,Number(value.scoreCalc?.chips)||0),mult:Math.max(0,Number(value.scoreCalc?.mult??1)||0)};
   return result;
 }
 
@@ -87,13 +92,8 @@ function allCards() { return [...library, ...state.customCards]; }
 function syncOwnedCapacity() {
   const occupied = state.owned.filter(Boolean);
   const negativeSlots = occupied.filter(slot => slot.edition === 'Negative').length;
-  const target = 5 + negativeSlots;
-  if (occupied.length > target) return false;
-  if (state.owned.length > target && state.owned.slice(target).some(Boolean)) {
-    state.owned = occupied;
-    while (state.owned.length < target) state.owned.push(null);
-    return true;
-  }
+  const target = state.baseSlots + negativeSlots;
+  if (occupied.length > target || state.owned.slice(target).some(Boolean)) return false;
   state.owned = state.owned.slice(0, target);
   while (state.owned.length < target) state.owned.push(null);
   return true;
@@ -109,6 +109,7 @@ function showToast(message) {
 
 function render() {
   renderRun();
+  renderScoreCalc();
   renderOwned();
   renderOffers();
   renderPacks();
@@ -125,10 +126,28 @@ function renderRun() {
   $('#goalSummary').textContent = state.goal;
 }
 
+function formatScore(value) {
+  if (!Number.isFinite(value)) return 'Beyond number range';
+  if (value !== 0 && Math.abs(value) >= 1e9) return value.toExponential(3).replace('e+', 'e');
+  return new Intl.NumberFormat('en', {maximumFractionDigits: 2}).format(value);
+}
+
+function renderScoreCalc(updateInputs = true) {
+  if (updateInputs) {
+    $('#scoreChipsInput').value = state.scoreCalc.chips;
+    $('#scoreMultInput').value = state.scoreCalc.mult;
+  }
+  const total = state.scoreCalc.chips * state.scoreCalc.mult;
+  $('#scoreTotal').textContent = formatScore(total);
+  $('#scoreTargetStatus').textContent = 'Chips × Mult · manual estimate';
+}
+
 function renderOwned() {
   $('#ownedSlots').dataset.layout = state.ownedLayout;
   $('#ownedLayoutInput').value = state.ownedLayout;
-  $('#slotNote').textContent = `${state.owned.length} slots · Negative edition adds one slot`;
+  $('#baseSlotsInput').value = state.baseSlots;
+  const negativeSlots = state.owned.filter(slot => slot?.edition === 'Negative').length;
+  $('#slotNote').textContent = `${state.baseSlots} base + ${negativeSlots} Negative bonus${negativeSlots === 1 ? '' : 'es'} · ${state.owned.length} total`;
   $('#ownedSlots').innerHTML = state.owned.map((slot, index) => {
     const card = slot && cardById(slot.cardId);
     if (!card) return `<article class="owned-slot empty"><div class="slot-topline"><span>JOKER SLOT ${index + 1}</span><span>EMPTY</span></div><button class="empty-slot-button" type="button" data-open-owned="${index}"><span class="plus-mark">+</span><strong>Add a Joker</strong><small>Search the card library</small></button></article>`;
@@ -140,20 +159,18 @@ function renderOffers() {
   $('#jokerOffers').innerHTML = state.shop.jokers.map((offer, index) => {
     const card = offer.cardId && cardById(offer.cardId);
     const disabled = offer.purchased;
-    if (!card) return `<article class="offer-card"><button class="placeholder-card" type="button" data-open-offer="${index}"><span class="plus-mark">+</span><strong>Joker offer ${index + 1}</strong><small>Click to search 131 Jokers</small></button><div class="offer-details"><div class="offer-title">Empty shop slot</div><p>Select the Joker currently shown in the game.</p><div class="offer-actions"><label class="field"><span>Cost</span><span class="money-input"><b>$</b><input data-offer-price="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(offer.price) || 0)}"></span></label><button class="button button-quiet" data-open-offer="${index}" type="button">Choose</button></div></div></article>`;
-    return `<article class="offer-card"><div class="offer-art"><span>${esc(card.name.slice(0,1))}</span></div><div class="offer-details"><div class="offer-title"><strong>${esc(card.name)}</strong><span class="rarity-pill">${esc(card.rarity || 'Joker')}</span></div><p>${esc(card.description)}</p><small class="offer-source">${esc(card.source || '')}</small><div class="offer-actions"><label class="field"><span>Cost</span><span class="money-input"><b>$</b><input data-offer-price="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(offer.price) || 0)}"></span></label><button class="button ${disabled ? 'button-quiet' : 'button-buy'}" data-buy-joker="${index}" type="button" ${disabled ? 'disabled' : ''}>${disabled ? 'Bought' : 'Buy'}</button><button class="button button-quiet" data-open-offer="${index}" type="button" aria-label="Replace ${esc(card.name)}">Edit</button></div></div></article>`;
+    const remove = state.shop.jokers.length > 2 ? `<button class="icon-button remove-offer" type="button" data-remove-offer="${index}" aria-label="Remove Joker offer ${index + 1}">×</button>` : '';
+    if (!card) return `<article class="offer-card"><button class="placeholder-card" type="button" data-open-offer="${index}"><span class="plus-mark">+</span><strong>Joker offer ${index + 1}</strong><small>Click to search 131 Jokers</small></button><div class="offer-details"><div class="offer-title"><span>Empty shop slot</span>${remove}</div><p>Select the Joker currently shown in the game.</p><div class="offer-actions"><label class="field"><span>Cost</span><span class="money-input"><b>$</b><input data-offer-price="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(offer.price) || 0)}"></span></label><button class="button button-quiet" data-open-offer="${index}" type="button">Choose</button></div></div></article>`;
+    return `<article class="offer-card"><div class="offer-art"><span>${esc(card.name.slice(0,1))}</span></div><div class="offer-details"><div class="offer-title"><strong>${esc(card.name)}</strong><span class="rarity-pill">${esc(card.rarity || 'Joker')}</span>${remove}</div><p>${esc(card.description)}</p><small class="offer-source">${esc(card.source || '')}</small><div class="offer-actions"><label class="field"><span>Cost</span><span class="money-input"><b>$</b><input data-offer-price="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(offer.price) || 0)}"></span></label><button class="button ${disabled ? 'button-quiet' : 'button-buy'}" data-buy-joker="${index}" type="button" ${disabled ? 'disabled' : ''}>${disabled ? 'Bought' : 'Buy'}</button><button class="button button-quiet" data-open-offer="${index}" type="button" aria-label="Replace ${esc(card.name)}">Edit</button></div></div></article>`;
   }).join('');
-  $('#voucherName').value = state.shop.voucher.name || '';
-  $('#voucherPrice').value = Math.max(0, Number(state.shop.voucher.price) || 0);
-  $('#buyVoucher').textContent = state.shop.voucher.purchased ? 'Bought' : 'Buy voucher';
-  $('#buyVoucher').disabled = state.shop.voucher.purchased || !state.shop.voucher.name.trim();
 }
 
 function renderPacks() {
   $('#packOffers').innerHTML = state.shop.packs.map((pack, index) => {
     const action = pack.status === 'done' ? 'Opened' : pack.status === 'open' ? 'Continue choices' : 'Open pack';
     const disabled = pack.status === 'done';
-    return `<article class="pack-tile"><div class="pack-head"><div class="pack-art" aria-hidden="true">✦</div><div class="pack-title-fields"><input type="text" maxlength="50" data-pack-field="name" data-pack-index="${index}" value="${esc(pack.name)}" aria-label="Pack ${index + 1} name"><label class="field"><span>Cost</span><span class="money-input"><b>$</b><input data-pack-field="price" data-pack-index="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(pack.price) || 0)}"></span></label></div></div><div class="pack-controls"><label class="field"><span>Choices shown</span><input data-pack-field="offerCount" data-pack-index="${index}" type="number" min="1" max="8" step="1" value="${pack.offerCount}"></label><label class="field"><span>Choose</span><input data-pack-field="chooseCount" data-pack-index="${index}" type="number" min="1" max="${pack.offerCount}" step="1" value="${pack.chooseCount}"></label></div><button class="button ${disabled ? 'button-quiet' : 'button-primary'} pack-action" data-open-pack="${index}" type="button" ${disabled ? 'disabled' : ''}>${action}</button><div class="pack-status">${pack.status === 'done' ? 'Choices recorded for this run.' : pack.status === 'open' ? 'Pack is open; continue without paying again.' : `${pack.offerCount} choices · select ${pack.chooseCount}`}</div></article>`;
+    const remove = state.shop.packs.length > 1 ? `<button class="icon-button remove-pack" type="button" data-remove-pack="${index}" aria-label="Remove ${pack.type} pack offer ${index + 1}" ${pack.status === 'open' ? 'disabled' : ''}>×</button>` : '';
+    return `<article class="pack-tile" data-pack-type="${pack.type.toLowerCase()}"><div class="pack-head"><div class="pack-art" aria-hidden="true">${pack.type === 'Joker' ? '♟' : pack.type === 'Prop' ? '✧' : '☠'}</div><div class="pack-title-fields"><label class="field"><span>Pack type</span><select data-pack-field="type" data-pack-index="${index}" ${pack.status !== 'sealed' ? 'disabled' : ''}>${PACK_TYPES.map(type => `<option ${type === pack.type ? 'selected' : ''}>${type}</option>`).join('')}</select></label><label class="field"><span>Cost</span><span class="money-input"><b>$</b><input data-pack-field="price" data-pack-index="${index}" type="number" min="0" step="1" value="${Math.max(0, Number(pack.price) || 0)}"></span></label></div>${remove}</div><div class="pack-controls"><label class="field"><span>Choices shown</span><input data-pack-field="offerCount" data-pack-index="${index}" type="number" min="1" max="8" step="1" value="${pack.offerCount}"></label><label class="field"><span>Choose</span><input data-pack-field="chooseCount" data-pack-index="${index}" type="number" min="1" max="${pack.offerCount}" step="1" value="${pack.chooseCount}"></label></div><button class="button ${disabled ? 'button-quiet' : 'button-primary'} pack-action" data-open-pack="${index}" type="button" ${disabled ? 'disabled' : ''}>${action}</button><div class="pack-status">${pack.status === 'done' ? 'Choices recorded for this run.' : pack.status === 'open' ? 'Pack is open; continue without paying again.' : `${pack.offerCount} choices · select ${pack.chooseCount}`}</div></article>`;
   }).join('');
 }
 
@@ -241,17 +258,20 @@ function renderAdvisor() {
 function openPicker(context) {
   pickerContext = context;
   const picker = $('#pickerDialog');
-  const title = context.kind === 'owned' ? `Choose Joker for slot ${context.index + 1}` : context.kind === 'offer' ? `Choose shop Joker ${context.index + 1}` : `Choose pack option ${context.optionIndex + 1}`;
+  const packType = context.kind === 'pack' ? state.shop.packs[context.packIndex].type : '';
+  const title = context.kind === 'owned' ? `Choose Joker for slot ${context.index + 1}` : context.kind === 'offer' ? `Choose shop Joker ${context.index + 1}` : `Choose ${packType} for pack option ${context.optionIndex + 1}`;
   $('#pickerTitle').textContent = title;
   const onlyJokers = context.kind === 'owned' || context.kind === 'offer';
   $('#typeFilter').disabled = onlyJokers;
-  $('#typeFilter').value = onlyJokers ? 'Joker' : 'All';
+  $('#typeFilter').value = onlyJokers ? 'Joker' : packType || 'All';
+  $('#typeFilter').disabled = onlyJokers || context.kind === 'pack';
   $('#rarityFilter').disabled = false;
   $('#rarityFilter').value = 'All';
   $('#cardSearch').value = '';
   $('#customName').value = '';
   $('#customDescription').value = '';
-  $('#customType').value = onlyJokers ? 'Joker' : 'Prop';
+  $('#customCardForm').hidden = onlyJokers;
+  $('#customCardSummary').textContent = `Add an unlisted ${packType || 'Joker'} card`;
   renderCardResults();
   if (!picker.open) picker.showModal();
   requestAnimationFrame(() => $('#cardSearch').focus());
@@ -261,7 +281,7 @@ function renderCardResults() {
   if (!pickerContext) return;
   const onlyJokers = pickerContext.kind === 'owned' || pickerContext.kind === 'offer';
   const query = $('#cardSearch').value.trim().toLowerCase();
-  const type = onlyJokers ? 'Joker' : $('#typeFilter').value;
+  const type = onlyJokers ? 'Joker' : pickerContext.kind === 'pack' ? state.shop.packs[pickerContext.packIndex].type : $('#typeFilter').value;
   const rarity = $('#rarityFilter').value;
   const cards = allCards().filter(card => {
     if (type !== 'All' && type !== 'Custom' && card.type !== type) return false;
@@ -277,6 +297,8 @@ function renderCardResults() {
 function chooseCard(card) {
   if (!pickerContext || !card) return;
   const returnToPack = pickerContext.kind === 'pack';
+  const requiredType = pickerContext.kind === 'pack' ? state.shop.packs[pickerContext.packIndex].type : 'Joker';
+  if (card.type !== requiredType) return showToast(`This slot only accepts ${requiredType} cards.`);
   if (pickerContext.kind === 'owned') {
     const previous = state.owned[pickerContext.index];
     state.owned[pickerContext.index] = {cardId:card.id, edition:previous?.edition || 'Base', sellValue:previous?.sellValue ?? 1};
@@ -314,13 +336,13 @@ function openPack(index) {
 
 function renderPackDialog() {
   const pack = state.shop.packs[activePackIndex];
-  $('#packDialogTitle').textContent = pack.name || `Pack ${activePackIndex + 1}`;
+  $('#packDialogTitle').textContent = `${pack.type} Pack`;
   const rows = pack.options.map((id, optionIndex) => {
     const card = id && cardById(id);
     const selected = pack.selected.includes(optionIndex);
     return `<div class="pack-choice-row ${selected ? 'selected' : ''}"><button class="choice-check" type="button" data-toggle-pack-choice="${optionIndex}" aria-label="${selected ? 'Unselect' : 'Select'} option ${optionIndex + 1}">${selected ? '✓' : optionIndex + 1}</button><div class="choice-info"><strong>${card ? esc(card.name) : `Empty choice ${optionIndex + 1}`}</strong><small>${card ? `${esc(card.type)}${card.rarity ? ` · ${esc(card.rarity)}` : ''} · ${esc(card.description)}` : 'Pick a card from the searchable library.'}</small></div><button class="button button-quiet" type="button" data-pick-pack-option="${optionIndex}">${card ? 'Change' : 'Choose card'}</button></div>`;
   }).join('');
-  $('#packDialogContent').innerHTML = `<div class="pack-config-row"><label class="field"><span>Choices shown</span><input type="number" min="1" max="8" step="1" data-dialog-pack-field="offerCount" value="${pack.offerCount}"></label><label class="field"><span>Choose</span><input type="number" min="1" max="${pack.offerCount}" step="1" data-dialog-pack-field="chooseCount" value="${pack.chooseCount}"></label></div><p class="pack-instructions">Choose exactly ${pack.chooseCount} of ${pack.offerCount}. You can search Jokers, Prop cards, Ghost cards, or add an unlisted card.</p><div class="pack-choice-list">${rows}</div><div class="pack-dialog-footer"><small>${pack.selected.length} / ${pack.chooseCount} selected · pack cost already recorded</small><button class="button button-primary" id="finishPack" type="button">Record selection</button></div>`;
+  $('#packDialogContent').innerHTML = `<div class="pack-config-row"><label class="field"><span>Choices shown</span><input type="number" min="1" max="8" step="1" data-dialog-pack-field="offerCount" value="${pack.offerCount}"></label><label class="field"><span>Choose</span><input type="number" min="1" max="${pack.offerCount}" step="1" data-dialog-pack-field="chooseCount" value="${pack.chooseCount}"></label></div><p class="pack-instructions">Choose exactly ${pack.chooseCount} of ${pack.offerCount} ${pack.type} cards. This pack accepts ${pack.type} cards only.</p><div class="pack-choice-list">${rows}</div><div class="pack-dialog-footer"><small>${pack.selected.length} / ${pack.chooseCount} selected · pack cost already recorded</small><div class="pack-footer-actions"><button class="button button-quiet" id="skipPack" type="button">Skip picks</button><button class="button button-primary" id="finishPack" type="button">Record selection</button></div></div>`;
 }
 
 function finishPack() {
@@ -328,6 +350,7 @@ function finishPack() {
   if (pack.selected.length !== pack.chooseCount) return showToast(`Select exactly ${pack.chooseCount} card${pack.chooseCount === 1 ? '' : 's'}.`);
   const selectedCards = pack.selected.map(index => pack.options[index] && cardById(pack.options[index])).filter(Boolean);
   if (selectedCards.length !== pack.chooseCount) return showToast('Choose a card for every selected option first.');
+  if (selectedCards.some(card => card.type !== pack.type)) return showToast(`This pack only accepts ${pack.type} cards.`);
   const jokers = selectedCards.filter(card => card.type === 'Joker');
   const emptySlots = state.owned.reduce((count, slot) => count + (slot ? 0 : 1), 0);
   if (jokers.length > emptySlots) return showToast('Not enough empty Joker slots for those pack picks. Free a slot, then continue.');
@@ -345,6 +368,16 @@ function finishPack() {
   $('#packDialog').close();
   render();
   showToast(`${selectedCards.length} pack choice${selectedCards.length === 1 ? '' : 's'} recorded`);
+}
+
+function skipPack() {
+  const pack = state.shop.packs[activePackIndex];
+  pack.status = 'done';
+  pack.selected = [];
+  persist();
+  $('#packDialog').close();
+  render();
+  showToast(`${pack.type} pack skipped; its cost stays recorded.`);
 }
 
 function buyJoker(index) {
@@ -373,15 +406,35 @@ function bindEvents() {
   $('#moneyInput').addEventListener('change', event => { state.money = Math.max(0, Number(event.target.value) || 0); persist(); render(); });
   $('#goalInput').addEventListener('change', event => { state.goal = event.target.value; persist(); render(); });
   $('#ownedLayoutInput').addEventListener('change', event => { state.ownedLayout = event.target.value; persist(); renderOwned(); });
+  $('#baseSlotsInput').addEventListener('change', event => {
+    const previous = state.baseSlots;
+    state.baseSlots = clamp(event.target.value, 1, 12, previous);
+    if (!syncOwnedCapacity()) {
+      state.baseSlots = previous;
+      syncOwnedCapacity();
+      renderOwned();
+      return showToast('Move or remove the Joker in the extra slot before lowering capacity.');
+    }
+    persist(); renderOwned(); renderAdvisor();
+  });
+  for (const input of ['scoreChipsInput','scoreMultInput']) {
+    $(`#${input}`).addEventListener('input', event => {
+      state.scoreCalc[input === 'scoreChipsInput' ? 'chips' : 'mult'] = Math.max(0, Number(event.target.value)||0);
+      persist(); renderScoreCalc(false);
+    });
+  }
   $('#nextRound').addEventListener('click', () => {
+    if (state.shop.packs.some(pack => pack.status === 'open')) return showToast('Finish or skip the open pack before advancing.');
     state.round += 1;
+    state.shop.jokers = state.shop.jokers.map(offer => ({cardId:null,price:Math.max(0,Number(offer.price)||0),purchased:false}));
+    state.shop.packs = state.shop.packs.map(pack => ({...blankPack(pack.type,pack.price),offerCount:pack.offerCount,chooseCount:pack.chooseCount,options:Array.from({length:pack.offerCount},()=>null)}));
     persist(); render(); showToast(`Round ${state.round} started. Your acquired Jokers stay in this run.`);
   });
   $('#rerollButton').addEventListener('click', () => {
     const price = Math.max(0, Number($('#rerollCost').value) || 0);
     if (state.money < price) return showToast('Not enough coins to reroll.');
     state.money -= price;
-    state.shop.jokers = [{cardId:null,price:6,purchased:false},{cardId:null,price:5,purchased:false}];
+    state.shop.jokers = state.shop.jokers.map((offer,index) => ({cardId:null,price:Math.max(0,Number(offer.price)||(index===0?6:5)),purchased:false}));
     persist(); render(); showToast('Joker offers cleared for the reroll');
   });
   $('#ownedSlots').addEventListener('click', event => {
@@ -424,8 +477,10 @@ function bindEvents() {
   $('#jokerOffers').addEventListener('click', event => {
     const choose = event.target.closest('[data-open-offer]');
     const buy = event.target.closest('[data-buy-joker]');
+    const remove = event.target.closest('[data-remove-offer]');
     if (choose) openPicker({kind:'offer',index:Number(choose.dataset.openOffer)});
     if (buy) buyJoker(Number(buy.dataset.buyJoker));
+    if (remove) { state.shop.jokers.splice(Number(remove.dataset.removeOffer),1); persist(); render(); }
   });
   $('#jokerOffers').addEventListener('change', event => {
     const price = event.target.closest('[data-offer-price]');
@@ -435,19 +490,18 @@ function bindEvents() {
     const price = event.target.closest('[data-offer-price]');
     if (price) { state.shop.jokers[Number(price.dataset.offerPrice)].price = Math.max(0, Number(price.value)||0); renderAdvisor(); persist(); }
   });
-  $('#voucherName').addEventListener('input', event => { state.shop.voucher.name = event.target.value; $('#buyVoucher').disabled = state.shop.voucher.purchased || !event.target.value.trim(); persist(); });
-  $('#voucherPrice').addEventListener('input', event => { state.shop.voucher.price = Math.max(0, Number(event.target.value)||0); persist(); });
-  $('#buyVoucher').addEventListener('click', () => {
-    const voucher = state.shop.voucher; const price = Math.max(0, Number(voucher.price)||0);
-    if (!voucher.name.trim()) return showToast('Enter the voucher name first.');
-    if (state.money < price) return showToast('Not enough coins for this voucher.');
-    state.money -= price; voucher.purchased = true; persist(); render(); showToast(`${voucher.name} purchase recorded`);
+  $('#addJokerOffer').addEventListener('click', () => {
+    if (state.shop.jokers.length >= 8) return showToast('The shop can track up to 8 Joker offers.');
+    state.shop.jokers.push({cardId:null,price:5,purchased:false}); persist(); renderOffers();
+  });
+  $('#addPackOffer').addEventListener('click', () => {
+    if (state.shop.packs.length >= 8) return showToast('The shop can track up to 8 booster packs.');
+    state.shop.packs.push(blankPack('Prop')); persist(); renderPacks();
   });
   $('#packOffers').addEventListener('input', event => {
     const field = event.target.closest('[data-pack-field]'); if (!field) return;
     const pack = state.shop.packs[Number(field.dataset.packIndex)];
-    if (field.dataset.packField === 'name') pack.name = field.value;
-    else if (field.dataset.packField === 'price') pack.price = Math.max(0, Number(field.value)||0);
+    if (field.dataset.packField === 'price') pack.price = Math.max(0, Number(field.value)||0);
     persist();
   });
   $('#packOffers').addEventListener('change', event => {
@@ -455,10 +509,13 @@ function bindEvents() {
     const pack = state.shop.packs[Number(field.dataset.packIndex)];
     if (field.dataset.packField === 'offerCount') resizePack(pack, clamp(field.value,1,8,3));
     if (field.dataset.packField === 'chooseCount') pack.chooseCount = clamp(field.value,1,pack.offerCount,1);
+    if (field.dataset.packField === 'type' && PACK_TYPES.includes(field.value)) { pack.type = field.value; pack.options = Array.from({length:pack.offerCount},()=>null); pack.selected = []; }
     persist(); renderPacks();
   });
   $('#packOffers').addEventListener('click', event => {
     const open = event.target.closest('[data-open-pack]'); if (open) openPack(Number(open.dataset.openPack));
+    const remove = event.target.closest('[data-remove-pack]');
+    if (remove) { state.shop.packs.splice(Number(remove.dataset.removePack),1); persist(); renderPacks(); }
   });
   $('#packDialog').addEventListener('click', event => {
     const pick = event.target.closest('[data-pick-pack-option]');
@@ -472,6 +529,7 @@ function bindEvents() {
       persist(); renderPackDialog();
     }
     if (event.target.closest('#finishPack')) finishPack();
+    if (event.target.closest('#skipPack')) skipPack();
   });
   $('#packDialog').addEventListener('change', event => {
     const field = event.target.closest('[data-dialog-pack-field]'); if (!field) return;
@@ -491,7 +549,7 @@ function bindEvents() {
   $('#addCustomCard').addEventListener('click', () => {
     const name = $('#customName').value.trim();
     if (!name) return showToast('Enter a card name.');
-    const type = $('#customType').value;
+    const type = pickerContext?.kind === 'pack' ? state.shop.packs[pickerContext.packIndex].type : 'Joker';
     const card = {id:`custom-${Date.now()}`,type,rarity:'',name,description:$('#customDescription').value.trim() || 'Custom pack entry; effect not transcribed.',related:'',source:'Added during this run'};
     state.customCards.push(card); persist(); chooseCard(card);
   });
@@ -538,9 +596,17 @@ async function start() {
     for (const card of library) byId.set(card.id, card);
     try { state = normalizeState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); }
     catch { state = freshState(); }
-    syncOwnedCapacity();
+    state.shop.packs.forEach(pack => {
+      const invalidOptions = [];
+      pack.options = pack.options.map((id,index) => {
+        const card = id && cardById(id);
+        if (id && (!card || card.type !== pack.type)) invalidOptions.push(index);
+        return card && card.type === pack.type ? id : null;
+      });
+      pack.selected = pack.selected.filter(index => !invalidOptions.includes(index));
+    });
+    if (!syncOwnedCapacity()) showToast('Some imported Joker slots exceed the saved capacity. Increase base slots to restore them.');
     bindEvents(); render();
-    $('#customType').value = 'Prop';
   } catch (error) {
     document.body.innerHTML = `<main style="max-width:650px;margin:14vh auto;padding:25px;color:#f3f0e6;font:16px system-ui"><h1>JokerMTT Builder could not load its card catalog.</h1><p>Open the site through GitHub Pages or a local web server so it can load <code>data/cards.json</code>.</p><p>${esc(error.message)}</p></main>`;
   }
