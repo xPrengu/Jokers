@@ -1,12 +1,15 @@
 const STORAGE_KEY = 'jokermtt-builder-run-v1';
 const EDITIONS = ['Base', 'Foil', 'Holographic', 'Polychrome', 'Negative'];
 const PACK_TYPES = ['Joker', 'Prop', 'Ghost'];
+const HAND_FOCI = ['Balanced','High Card','Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush','Face Cards','Hearts','Diamonds','Clubs','Spades'];
+const SPECIAL_STAGES = new Set(['3-3','8-3','12-3']);
 
 let library = [];
 let state = null;
 let pickerContext = null;
 let activePackIndex = 0;
 let toastTimer = 0;
+let latestRecommendation = null;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -22,8 +25,13 @@ function freshState(runNumber = 1) {
     version: 1,
     runNumber,
     round: 1,
+    stage: '1-1',
     money: 9,
     goal: 'E+ damage',
+    handFocus: 'Balanced',
+    deckSize: 52,
+    deckNotes: '',
+    rerollCost: 5,
     ownedLayout: 'row',
     baseSlots: 5,
     owned: Array.from({length: 5}, () => null),
@@ -33,7 +41,8 @@ function freshState(runNumber = 1) {
     },
     inventory: [],
     customCards: [],
-    scoreCalc: {chips: 0, mult: 1}
+    milestones: {},
+    strategyLog: []
   };
 }
 
@@ -43,7 +52,13 @@ function normalizeState(value) {
   const result = {...fallback, ...value};
   result.runNumber = Math.max(1, Number(result.runNumber) || 1);
   result.round = Math.max(1, Number(result.round) || 1);
+  result.stage = parseStage(value.stage) || stageFromOrdinal(result.round);
+  result.round = stageOrdinal(result.stage);
   result.money = Math.max(0, Number(result.money) || 0);
+  result.handFocus = HAND_FOCI.includes(result.handFocus) ? result.handFocus : 'Balanced';
+  result.deckSize = clamp(result.deckSize, 1, 208, 52);
+  result.deckNotes = String(result.deckNotes || '').slice(0, 180);
+  result.rerollCost = clamp(result.rerollCost, 0, 999, 5);
   result.baseSlots = clamp(result.baseSlots, 1, 12, 5);
   delete result.blind;
   if (result.goal === 'Survive next blind') result.goal = 'Survive next round';
@@ -66,8 +81,31 @@ function normalizeState(value) {
   });
   result.inventory = Array.isArray(result.inventory) ? result.inventory : [];
   result.customCards = Array.isArray(result.customCards) ? result.customCards : [];
-  result.scoreCalc = {chips:Math.max(0,Number(value.scoreCalc?.chips)||0),mult:Math.max(0,Number(value.scoreCalc?.mult??1)||0)};
+  result.milestones = value.milestones && typeof value.milestones === 'object' ? value.milestones : {};
+  result.strategyLog = Array.isArray(value.strategyLog) ? value.strategyLog.slice(-30) : [];
   return result;
+}
+
+function parseStage(value) {
+  const match = String(value || '').trim().match(/^(\d{1,2})[-–](\d)$/);
+  if (!match) return null;
+  const ante = Number(match[1]); const step = Number(match[2]);
+  return ante >= 1 && ante <= 12 && step >= 1 && step <= 3 ? `${ante}-${step}` : null;
+}
+
+function stageOrdinal(stage) {
+  const [ante, step] = (parseStage(stage) || '1-1').split('-').map(Number);
+  return (ante - 1) * 3 + step;
+}
+
+function stageFromOrdinal(ordinal) {
+  const n = Math.max(1, Number(ordinal) || 1);
+  return `${Math.floor((n - 1) / 3) + 1}-${((n - 1) % 3) + 1}`;
+}
+
+function nextStage(stage) {
+  const [ante, step] = (parseStage(stage) || '1-1').split('-').map(Number);
+  return step < 3 ? `${ante}-${step + 1}` : ante < 12 ? `${ante + 1}-1` : '12-3';
 }
 
 function clamp(value, min, max, fallback) {
@@ -109,37 +147,25 @@ function showToast(message) {
 
 function render() {
   renderRun();
-  renderScoreCalc();
   renderOwned();
   renderOffers();
   renderPacks();
   renderInventory();
+  renderMilestone();
   renderAdvisor();
 }
 
 function renderRun() {
   $('#runBadge').textContent = `RUN ${String(state.runNumber).padStart(2, '0')}`;
-  $('#roundInput').value = state.round;
+  $('#stageInput').value = state.stage;
   $('#moneyInput').value = state.money;
   $('#goalInput').value = state.goal;
-  $('#shopRound').textContent = state.round;
+  $('#rerollCost').value = state.rerollCost;
+  $('#handFocusInput').innerHTML = HAND_FOCI.map(focus => `<option ${focus === state.handFocus ? 'selected' : ''}>${esc(focus)}</option>`).join('');
+  $('#deckSizeInput').value = state.deckSize;
+  $('#deckNotesInput').value = state.deckNotes;
+  $('#shopRound').textContent = state.stage;
   $('#goalSummary').textContent = state.goal;
-}
-
-function formatScore(value) {
-  if (!Number.isFinite(value)) return 'Beyond number range';
-  if (value !== 0 && Math.abs(value) >= 1e9) return value.toExponential(3).replace('e+', 'e');
-  return new Intl.NumberFormat('en', {maximumFractionDigits: 2}).format(value);
-}
-
-function renderScoreCalc(updateInputs = true) {
-  if (updateInputs) {
-    $('#scoreChipsInput').value = state.scoreCalc.chips;
-    $('#scoreMultInput').value = state.scoreCalc.mult;
-  }
-  const total = state.scoreCalc.chips * state.scoreCalc.mult;
-  $('#scoreTotal').textContent = formatScore(total);
-  $('#scoreTargetStatus').textContent = 'Chips × Mult · manual estimate';
 }
 
 function renderOwned() {
@@ -176,7 +202,7 @@ function renderPacks() {
 
 function renderInventory() {
   const items = state.inventory;
-  $('#inventoryList').innerHTML = items.length ? items.map((item, index) => `<article class="inventory-card ${item.spent ? 'spent' : ''}"><strong>${esc(item.name)}</strong><small>${esc(item.type)}${item.spent ? ' · used' : ''}</small><p>${esc(item.description || '')}</p><button class="button button-quiet" type="button" data-toggle-inventory="${index}">${item.spent ? 'Mark available' : 'Mark used'}</button></article>`).join('') : '<div class="inventory-empty">Pack selections will appear here. Prop and Ghost effects are recorded; this tracker does not apply their in-game changes yet.</div>';
+  $('#inventoryList').innerHTML = items.length ? items.map((item, index) => `<article class="inventory-card ${item.spent ? 'spent' : ''}"><strong>${esc(item.name)}</strong><small>${esc(item.type)}${item.spent ? ' · used' : ''}</small><p>${esc(item.description || '')}</p><button class="button button-quiet" type="button" data-toggle-inventory="${index}">${item.spent ? 'Mark available' : 'Mark used'}</button></article>`).join('') : '<div class="inventory-empty">Pack picks will be saved here. The advisor uses deck size, hand plan, and notes to rank them; it does not alter a card-by-card deck unless you update the run details.</div>';
 }
 
 function extractRoles(card) {
@@ -212,61 +238,231 @@ function extractThemes(card) {
   return themes;
 }
 
-function scoreOffer(card, price, teamRoles, teamThemes, ownedCount) {
+function focusThemes(focus = state.handFocus) {
+  const map = {Flush:['Flush'],Hearts:['Hearts'],Diamonds:['Diamonds'],Clubs:['Clubs'],Spades:['Spades'],'Face Cards':['Face cards'],Pair:['Pair'],'Two Pair':['Pair'],'Three of a Kind':['Pair'],'Full House':['Pair','Face cards'],'Four of a Kind':['Pair'],'Straight':['Straight'],'Straight Flush':['Straight','Flush'],'High Card':[]};
+  return map[focus] || [];
+}
+
+function profileFor(cards) {
+  return {roles:new Set(cards.flatMap(card => [...extractRoles(card)])),themes:new Set(cards.flatMap(card => [...extractThemes(card)]))};
+}
+
+function textFocusMatch(card) {
+  const cardThemes = extractThemes(card);
+  if (focusThemes().some(theme => cardThemes.has(theme))) return true;
+  const focusText = state.handFocus.toLowerCase();
+  const noteWords = String(state.deckNotes || '').toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 3);
+  const effectText = `${card.name} ${card.description} ${card.related || ''}`.toLowerCase();
+  return (focusText !== 'balanced' && (effectText.includes(focusText) || (focusText === 'three of a kind' && /three of a kind|three of a kind/.test(effectText)))) || noteWords.some(word => effectText.includes(word));
+}
+
+function scoreOffer(card, price, teamRoles, teamThemes, ownedCount, availableMoney = state.money) {
+  const text = `${card.name} ${card.description} ${card.related || ''}`.toLowerCase();
   const roles = extractRoles(card);
-  const weights = state.goal === 'Build economy' ? {'Economy':5,'Scaling':1.5,'Chips':1,'Mult':1,'X Mult':1,'Triggers':1} : state.goal === 'Survive next round' ? {'Chips':4,'Mult':4,'X Mult':3,'Economy':1,'Scaling':1,'Triggers':1} : {'Chips':2.5,'Mult':3,'X Mult':4.5,'Economy':1.5,'Scaling':2.5,'Triggers':2.5};
-  let score = 2.5;
-  const reasons = [];
-  for (const role of roles) {
-    if (!teamRoles.has(role)) { score += weights[role] || 0; reasons.push(`adds ${role.toLowerCase()} coverage`); }
-    else { score += role === 'X Mult' ? .4 : .2; }
-  }
   const themes = extractThemes(card);
-  const overlaps = [...themes].filter(theme => teamThemes.has(theme));
-  if (overlaps.length) { score += Math.min(2, overlaps.length * .7); reasons.push(`matches your ${overlaps.slice(0,2).join(' / ')} effects`); }
-  if (!roles.size) reasons.push('effect needs a manual rule tag');
-  const reserve = state.goal === 'Build economy' ? 8 : 5;
-  if (Number(price) <= Math.max(0, state.money - reserve)) { score += .8; reasons.push('keeps a small cash reserve'); }
-  else if (Number(price) > state.money) { score -= 4; reasons.push('currently unaffordable'); }
-  else { score -= 1; reasons.push('leaves little cash for later'); }
-  if (ownedCount >= state.owned.length) { score -= 2; reasons.push('requires freeing a Joker slot'); }
-  return {score: Math.max(0, Math.min(10, score)), reasons: reasons.length ? reasons : ['reinforces an existing scoring role']};
+  const stageLeft = Math.max(0, 36 - state.round);
+  const reasons = [];
+  let score = 3.1;
+  const roleWeights = {Chips:.75,Mult:.95,'X Mult':1.25,Economy:.45,Scaling:.65,Triggers:.35,'Hand / deck':.25,'Joker slot':.55};
+  for (const role of roles) {
+    if (!teamRoles.has(role)) { score += roleWeights[role] || 0; reasons.push(`adds ${role.toLowerCase()} coverage`); }
+    else score += role === 'X Mult' ? .25 : .12;
+  }
+  if (/\+\s*\d+(?:\.\d+)?\s*(?:mult|scores?|chips?)/.test(text) || /x\s*\d+(?:\.\d+)?\s*mult/.test(text)) {
+    score += .55;
+    reasons.push('has a direct scoring effect');
+  }
+  if (/currently|each|every|per (?:round|hand|discard|card)|after .*round|increase|increases|upgrade|scal(?:e|es|ing)|gain(?:s)? .* each/.test(text)) {
+    const scale = .45 + Math.min(1.05, stageLeft * .035);
+    score += scale;
+    reasons.push(stageLeft > 18 ? 'scales well over the remaining run' : 'has lasting scaling value');
+  }
+  if (/retrigger|trigger.*(?:again|additional)|additional time/.test(text)) { score += .35; reasons.push('can multiply other card effects'); }
+  const matchingThemes = [...themes].filter(theme => teamThemes.has(theme));
+  if (matchingThemes.length) { score += Math.min(1.15, matchingThemes.length * .55); reasons.push(`fits your ${matchingThemes.slice(0,2).join(' / ')} effects`); }
+  if (textFocusMatch(card)) { score += 1.05; reasons.push(`supports your ${state.handFocus} plan or deck notes`); }
+  if (roles.has('Economy') && (state.goal === 'Build economy' || state.money < 12)) { score += .75; reasons.push('helps protect or grow your cash'); }
+  if (card.rarity === 'Rare') score += .2;
+  if (card.rarity === 'Legendary') score += .45;
+  const reserve = state.goal === 'Build economy' ? 8 : state.round <= 9 ? 5 : 3;
+  const cost = Math.max(0, Number(price) || 0);
+  if (cost > availableMoney) { score -= 9; reasons.push('unaffordable with current money'); }
+  else if (availableMoney - cost < reserve) { score -= Math.min(1.8, (reserve - (availableMoney - cost)) * .3); reasons.push(`leaves less than the $${reserve} planning reserve`); }
+  else reasons.push('affordable while keeping a reserve');
+  if (ownedCount >= state.owned.length) reasons.push('needs a slot or a sell-to-buy upgrade');
+  return {score:Math.max(0,Math.min(10,score)),reasons:reasons.length?reasons:['adds limited value to the current build']};
+}
+
+function ownedJokerValue(card, slot, teamProfile) {
+  const roles = extractRoles(card); const text = `${card.name} ${card.description} ${card.related || ''}`.toLowerCase();
+  let value = 2.5 + (card.rarity === 'Legendary' ? .7 : card.rarity === 'Rare' ? .35 : 0);
+  for (const role of roles) value += ({Chips:.7,Mult:.8,'X Mult':1.2,Economy:.45,Scaling:.65,Triggers:.3,'Hand / deck':.15,'Joker slot':.45}[role] || 0);
+  for (const role of ['Chips','Mult','X Mult']) if (roles.has(role) && [...teamProfile.roles].includes(role)) {
+    const providers = teamProfile.cards.filter(item => extractRoles(item).has(role)).length;
+    if (providers === 1) value += .55;
+  }
+  if (/currently|each|every|per |after .*round|increase|upgrade|scal/.test(text)) value += .45 + Math.min(1, Math.max(0,36-state.round)*.025);
+  if (textFocusMatch(card)) value += .7;
+  if (slot?.edition === 'Foil') value += .25;
+  if (slot?.edition === 'Holographic') value += .35;
+  if (slot?.edition === 'Polychrome') value += .6;
+  if (slot?.edition === 'Negative') value += .35;
+  return value;
+}
+
+function scoreConsumable(card) {
+  const text = `${card.name} ${card.description} ${card.related || ''}`.toLowerCase();
+  const build = profileFor(ownedCards());
+  let score = 4.1; const reasons = [];
+  if (/enhanc|seal|edition|convert|rank|suit/.test(text)) { score += .7; reasons.push('can shape or upgrade the playing deck'); }
+  if (/score card/.test(text) && !build.roles.has('Chips')) { score += .65; reasons.push('adds a Chips-focused enhancement while that role is missing'); }
+  if (/mult card/.test(text) && !build.roles.has('Mult')) { score += .65; reasons.push('adds a Mult-focused enhancement while that role is missing'); }
+  const suit=String(state.handFocus).toLowerCase();
+  if (/converts?/.test(text) && ['hearts','diamonds','clubs','spades'].some(name=>suit===name&&text.includes(name))) { score += 1.15; reasons.push(`conversion matches the ${state.handFocus} deck plan`); }
+  if (/rank/.test(text) && ['pair','two pair','three of a kind','four of a kind','full house'].includes(suit)) { score += .7; reasons.push(`rank changes can support the ${state.handFocus} plan`); }
+  if (/destroy|remove|eliminat/.test(text)) {
+    const pruneValue = state.deckSize >= 42 ? 1.05 : state.deckSize >= 32 ? .35 : -1.1;
+    score += pruneValue; reasons.push(state.deckSize >= 42 ? 'deck thinning may improve consistency' : state.deckSize < 32 ? 'destruction risks thinning an already small deck' : 'deck-thinning value depends on the target card');
+    if(/random/.test(text)){score-=1.15;reasons.push('random destruction may remove a card you wanted to keep');}
+  }
+  if (/create|creates|random .*joker|random .*jokers|legendary/.test(text)) {
+    score += state.owned.some(slot => !slot) ? 1.1 : .15;
+    reasons.push(state.owned.some(slot => !slot) ? 'can add a Joker while you have room' : 'created Joker likely needs a sell-to-buy decision');
+  }
+  if (/\$\s*\d|money|earn|sell value/.test(text)) { score += state.goal === 'Build economy' || state.money < 10 ? .8 : .35; reasons.push('supports your cash plan'); }
+  if (/x\s*\d+(?:\.\d+)?\s*mult|\+\s*\d+\s*mult|\+\s*\d+\s*scores?/.test(text)) { score += .35; reasons.push('offers a direct scoring improvement'); }
+  if (textFocusMatch(card)) { score += .75; reasons.push(`aligns with the ${state.handFocus} plan or deck notes`); }
+  if (/destroy all other joker|destroy all other jokers/.test(text) && ownedCards().length > 0) { score -= Math.min(4, ownedCards().length * 1.15); reasons.push('high risk: it destroys your other Jokers'); }
+  if (/random/.test(text) && !/creates? .*joker|legendary/.test(text)) { score -= .15; reasons.push('outcome is partly random'); }
+  return {score:Math.max(0,Math.min(10,score)),reasons:reasons.length?reasons:['limited match to the current run plan']};
+}
+
+function packEstimate(pack) {
+  const base = {Joker:4.55,Prop:4.25,Ghost:4.15}[pack.type] || 4;
+  let score = base;
+  if (pack.chooseCount > 1) score += .25 * Math.min(3,pack.chooseCount-1);
+  const reserve = state.goal === 'Build economy' ? 8 : state.round <= 9 ? 5 : 3;
+  if (state.money - Number(pack.price||0) < reserve) score -= 1.9;
+  else score += .2;
+  if (Number(pack.price||0) > state.money) score = 0;
+  if (pack.type === 'Prop' && state.deckSize >= 42) score += .2;
+  if (pack.type === 'Ghost' && ownedCards().length > 2) score -= .15;
+  return Math.max(0,Math.min(6.2,score));
+}
+
+function currentMilestone() { return SPECIAL_STAGES.has(state.stage); }
+
+function milestoneOffers() {
+  const record = state.milestones[state.stage] || {offers:[null,null,null],selectedIndex:null,resolved:false};
+  if (!Array.isArray(record.offers)) record.offers = [null,null,null];
+  while (record.offers.length < 3) record.offers.push(null);
+  return record;
+}
+
+function renderMilestone() {
+  const panel = $('#milestonePanel');
+  if (!currentMilestone()) { panel.hidden = true; panel.innerHTML = ''; return; }
+  panel.hidden = false;
+  const record = milestoneOffers();
+  state.milestones[state.stage] = record;
+  const complete=record.offers.filter(Boolean).length;
+  const current = ownedCards(); const profile = profileFor(current); profile.cards = current;
+  const rows = record.offers.slice(0,3).map((id,index) => {
+    const card = id && cardById(id);
+    const fit = card ? scoreOffer(card,0,profile.roles,profile.themes,current.length) : null;
+    const recommended = card && record.offers.filter(Boolean).map(otherId => cardById(otherId)).filter(Boolean).sort((a,b)=>scoreOffer(b,0,profile.roles,profile.themes,current.length).score-scoreOffer(a,0,profile.roles,profile.themes,current.length).score)[0]?.id === card.id;
+    return `<article class="milestone-choice ${record.selectedIndex === index ? 'selected' : ''}"><strong>${card ? esc(card.name) : `Rare / Legendary choice ${index+1}`}</strong>${card ? `<span class="rarity-pill">${esc(card.rarity)}</span><p>${esc(card.description)}</p><small>${fit.score.toFixed(1)} strategy fit${recommended ? ' · best current fit' : ''}</small>` : '<p>Enter one of the three Joker offers shown for this stage.</p>'}<div class="milestone-actions"><button class="button button-quiet" type="button" data-milestone-edit="${index}">${card ? 'Change' : 'Enter offer'}</button>${card ? `<button class="button ${recommended ? 'button-primary' : 'button-quiet'}" type="button" data-milestone-take="${index}" ${record.resolved||complete<3 ? 'disabled' : ''}>${record.selectedIndex === index || record.resolved && record.selectedIndex === index ? 'Chosen' : 'Take'}</button>` : ''}</div></article>`;
+  }).join('');
+  panel.innerHTML = `<div class="milestone-heading"><div><p class="eyebrow">MILESTONE · ${esc(state.stage)}</p><h3>Three Rare–Legendary Jokers</h3><p>Record the three choices to compare their short-term scoring, scaling, hand fit, price-free value, and slot trade-offs.</p></div><span class="milestone-count">${complete}/3 entered</span></div><div class="milestone-choices">${rows}</div>`;
+}
+
+function buildRecommendation() {
+  const current = ownedCards(); const profile = profileFor(current); profile.cards = current;
+  const offers = state.shop.jokers.map((offer,index) => ({offer,index,card:offer.cardId && cardById(offer.cardId)})).filter(row=>row.card&&!row.offer.purchased);
+  const freeSlot = state.owned.findIndex(slot=>!slot);
+  const actions = [];
+  const occupied = state.owned.map((slot,index)=>({slot,index,card:slot&&cardById(slot.cardId)})).filter(row=>row.card);
+  const weak = occupied.filter(row=>row.slot.edition!=='Negative').map(row=>({...row,value:ownedJokerValue(row.card,row.slot,profile)})).sort((a,b)=>a.value-b.value)[0];
+  for (const row of offers) {
+    const price = Math.max(0,Number(row.offer.price)||0);
+    let fit = scoreOffer(row.card,price,profile.roles,profile.themes,current.length);
+    if (freeSlot >= 0) {
+      if(price<=state.money)actions.push({kind:'buy',score:fit.score,label:`Buy ${row.card.name}`,detail:`${fit.reasons.slice(0,3).join(' · ')}. ${price ? `Costs $${price}; leaves $${state.money-price}.` : 'Free offer.'}`,index:row.index,target:row.card.name,fit});
+    } else if (weak) {
+      const reduced = state.owned.filter((_,index)=>index!==weak.index).map(slot=>cardById(slot.cardId)).filter(Boolean);
+      const replacementProfile = profileFor(reduced); replacementProfile.cards=reduced;
+      const sellValue = Math.max(0,Number(weak.slot.sellValue)||0);
+      if(price>state.money+sellValue)continue;
+      const replacement = scoreOffer(row.card,price,replacementProfile.roles,replacementProfile.themes,reduced.length,state.money+sellValue);
+      const powerGain = replacement.score - weak.value;
+      if (powerGain >= .75 && state.money+sellValue>=price) actions.push({kind:'replace',score:Math.min(9.8,replacement.score + Math.min(1,powerGain*.4)),label:`Sell ${weak.card.name} → buy ${row.card.name}`,detail:`${row.card.name} is a ${powerGain.toFixed(1)}-point upgrade over ${weak.card.name} in the current build. Selling returns about $${sellValue}; purchase costs $${price}.`,index:row.index,slotIndex:weak.index,target:row.card.name,fit:replacement});
+    }
+  }
+  const openPacks = state.shop.packs.map((pack,index)=>({pack,index})).filter(({pack})=>pack.status==='open');
+  for (const {pack,index} of openPacks) {
+    const options = pack.options.map((id,optionIndex)=>({card:id&&cardById(id),optionIndex})).filter(option=>option.card&&option.card.type===pack.type).map(option=>({...option,fit:scoreConsumable(option.card)})).sort((a,b)=>b.fit.score-a.fit.score);
+    const picks = options.slice(0,pack.chooseCount);
+    if (picks.length === pack.chooseCount) actions.push({kind:'pack-picks',score:Math.min(9.5,4.2+picks.reduce((sum,pick)=>sum+pick.fit.score,0)/picks.length*.58),label:`Choose ${picks.map(p=>p.card.name).join(' + ')} from the ${pack.type} pack`,detail:picks.map(p=>`${p.card.name}: ${p.fit.reasons.slice(0,2).join(', ')}`).join(' · '),index,picks:picks.map(p=>p.optionIndex)});
+    else actions.push({kind:'pack-open',score:5.25,label:`Finish the open ${pack.type} pack`,detail:`Enter the ${pack.offerCount} cards shown and the advisor will rank which ${pack.chooseCount} to take.`,index});
+  }
+  for (const {pack,index} of state.shop.packs.map((pack,index)=>({pack,index})).filter(({pack})=>pack.status==='sealed')) {
+    if (pack.price <= state.money) actions.push({kind:'pack',score:packEstimate(pack),label:`Open the ${pack.type} pack`,detail:`Estimated value ${packEstimate(pack).toFixed(1)}/6.2 · contents are unknown until you record them · costs $${pack.price}.`,index});
+  }
+  const bestJoker = offers.map(row=>scoreOffer(row.card,row.offer.price,profile.roles,profile.themes,current.length).score).sort((a,b)=>b-a)[0] ?? 0;
+  const rerollCost = Math.max(0,Number(state.rerollCost)||0);
+  if (offers.length && state.money >= rerollCost + (state.goal==='Build economy'?8:state.round<=9?5:3) && bestJoker < 5.45) {
+    const catalog = library.filter(card=>card.type==='Joker').map(card=>scoreOffer(card,Math.max(5,rerollCost),profile.roles,profile.themes,current.length).score).sort((a,b)=>b-a);
+    const poolSignal = catalog.length ? catalog.slice(0,12).reduce((sum,value)=>sum+value,0)/Math.min(12,catalog.length) : 5;
+    const rerollScore = Math.min(6.35,4.6+Math.max(0,poolSignal-bestJoker)*.18-Math.min(1.2,rerollCost/12));
+    actions.push({kind:'reroll',score:rerollScore,label:`Reroll Jokers for $${rerollCost}`,detail:`Current best recorded Joker is ${bestJoker.toFixed(1)}/10. The catalog contains stronger possibilities, but the game's offer odds are unknown; keep the reserve in mind.`});
+  }
+  const reserve = state.goal==='Build economy'?8:state.round<=9?5:3;
+  const advanceScore = state.money < reserve ? 5.05 : offers.length ? 3.35 : 4.15;
+  actions.push({kind:'advance',score:advanceScore,label:`Save your money and move to ${nextStage(state.stage)}`,detail:offers.length?`The recorded options do not beat saving $${state.money} for future shops.`:`No Joker offers are recorded yet. Add the actual shop cards for a grounded comparison, or move on if you have checked and want to skip this shop.`});
+  if (currentMilestone()) {
+    const record=milestoneOffers();
+    const entered=record.offers.map((id,index)=>({card:id&&cardById(id),index})).filter(row=>row.card);
+    if (entered.length) {
+      const ranked=entered.map(row=>({...row,fit:scoreOffer(row.card,0,profile.roles,profile.themes,current.length)})).sort((a,b)=>b.fit.score-a.fit.score);
+      if (entered.length<3) actions.push({kind:'input',score:9,label:'Enter all three milestone choices',detail:`${entered.length} of 3 entered. Record all three Rare–Legendary Jokers before locking in the best pick.`});
+      else if (ranked[0] && !record.resolved) actions.push({kind:'milestone',score:Math.min(9.8,ranked[0].fit.score+.45),label:`Take ${ranked[0].card.name}`,detail:`Best recorded milestone choice: ${ranked[0].fit.reasons.slice(0,3).join(' · ')}.`,index:ranked[0].index});
+    } else actions.push({kind:'input',score:9,label:'Enter the three milestone Jokers',detail:'This is a Rare–Legendary choice stage. Record the three Jokers shown so their build fit can be ranked.'});
+  }
+  actions.sort((a,b)=>b.score-a.score);
+  return {best:actions[0],alternatives:actions.slice(1,4),profile,offers,freeSlot,weak};
+}
+
+function recommendationButton(action, primary = false) {
+  const attrs = action.kind==='buy' ? `data-advisor-buy="${action.index}"` : action.kind==='replace' ? `data-advisor-replace="${action.index}" data-advisor-slot="${action.slotIndex}"` : action.kind==='pack' || action.kind==='pack-open' ? `data-advisor-pack="${action.index}"` : action.kind==='pack-picks' ? `data-advisor-picks="${action.index}"` : action.kind==='reroll' ? 'data-advisor-reroll="true"' : action.kind==='advance' ? 'data-advisor-advance="true"' : action.kind==='milestone' ? `data-advisor-milestone="${action.index}"` : '';
+  return attrs ? `<button class="button ${primary?'button-primary':'button-quiet'} advisor-action" ${attrs} type="button">${esc(action.label)}</button>` : '';
 }
 
 function renderAdvisor() {
-  const current = ownedCards();
-  const roles = new Set(current.flatMap(card => [...extractRoles(card)]));
-  const themes = new Set(current.flatMap(card => [...extractThemes(card)]));
+  const current = ownedCards(); const profile = profileFor(current);
   const core = ['Chips','Mult','X Mult'];
-  const ownedCount = current.length;
-  const freeSlots = state.owned.length - ownedCount;
-  const coverage = [...core, 'Economy', 'Scaling', 'Triggers', 'Joker slot'].map(role => `<span class="role-chip ${roles.has(role) ? '' : 'missing'}">${roles.has(role) ? '✓' : '＋'} ${role}</span>`).join('');
-  const hints = [];
-  if (!roles.has('Chips')) hints.push('Add a direct Scores or chips source to establish the base for your scoring hand.');
-  if (!roles.has('Mult')) hints.push('A flat Mult effect can complement a Chips source; inspect the offered effect text for its trigger.');
-  if (!roles.has('X Mult')) hints.push('For an E+ goal, look for X Mult effects after you have a reliable base score and Mult source.');
-  if (!roles.has('Economy') && state.money < 12) hints.push('Cash is limited and no economy effect is recorded. Keep a reserve for later shops unless this offer closes a scoring gap.');
-  if (freeSlots === 0) hints.push(`All ${state.owned.length} Joker slots are filled. Sell one before buying another.`);
-  if (roles.has('Joker slot')) hints.push('A Negative edition adds an extra Joker slot; its edition effect is included in role coverage.');
-  if (themes.size) hints.push(`The offer sorter gives a small bonus to matching themes: ${[...themes].slice(0,4).join(', ')}.`);
-  if (!hints.length) hints.push('Your recorded Jokers cover the basic scoring roles. Compare offer triggers and preserve cash for upgrades that fit your hand or deck.');
-  const offers = state.shop.jokers.map((offer, index) => ({offer, index, card: offer.cardId && cardById(offer.cardId)})).filter(row => row.card && !row.offer.purchased).map(row => ({...row, fit: scoreOffer(row.card, Number(row.offer.price)||0, roles, themes, ownedCount)})).sort((a,b) => b.fit.score-a.fit.score);
-  const fitRows = offers.length ? offers.map(({offer,index,card,fit}) => `<div class="fit-row"><div class="fit-row-head"><strong>${esc(card.name)} · offer ${index + 1}</strong><span class="fit-score">${fit.score.toFixed(1)} / 10</span></div><p>${esc(fit.reasons.join(' · '))}</p></div>`).join('') : '<div class="fit-row"><p>No Joker offers selected yet. Fill a shop slot to compare its role coverage, text themes, and price.</p></div>';
-  $('#advisorContent').innerHTML = `<div class="advisor-block"><h3>Scoring role coverage</h3><div class="role-list">${coverage}</div></div><div class="advisor-block"><h3>Current priorities</h3><ul class="hint-list">${hints.slice(0,4).map(hint => `<li>${esc(hint)}</li>`).join('')}</ul></div><div class="advisor-block"><h3>Offer fit · heuristic only</h3><div class="fit-list">${fitRows}</div></div>`;
+  const coverage = [...core,'Economy','Scaling','Triggers','Joker slot'].map(role=>`<span class="role-chip ${profile.roles.has(role)?'':'missing'}">${profile.roles.has(role)?'✓':'＋'} ${role}</span>`).join('');
+  const decision = buildRecommendation(); latestRecommendation = decision.best;
+  const best = decision.best;
+  const confidence = best?.kind==='input' ? 'Waiting on the three visible milestone choices.' : best?.kind==='pack'||best?.kind==='pack-open'||best?.kind==='reroll' ? 'Estimate · random contents or offer odds are not known.' : 'Compared against the currently recorded shop options and run state.';
+  const alternatives = decision.alternatives.map(action=>`<div class="alternative-row"><div><strong>${esc(action.label)}</strong><small>${esc(action.detail)}</small></div><span>${action.score.toFixed(1)}</span>${recommendationButton(action)}</div>`).join('');
+  const memory = state.strategyLog.slice(-3).reverse().map(entry=>`<div class="memory-row"><strong>${esc(entry.stage)}</strong><span>${esc(entry.action)}</span><small>${esc(entry.note || '')}</small></div>`).join('') || '<p class="muted">Shop decisions are saved here as you advance stages.</p>';
+  const milestoneHint = state.stage!=='12-3'&&SPECIAL_STAGES.has(nextStage(state.stage)) ? `<p class="milestone-reminder">Next stage ${esc(nextStage(state.stage))} is a 3-Joker Rare–Legendary choice. Plan your open slots and money before advancing.</p>` : '';
+  const noInfo = !decision.offers.length && !currentMilestone() ? '<p class="advisor-warning">No Joker offers are recorded. Add the shop Jokers you see to compare Buy, Reroll, Pack, and Save accurately.</p>' : '';
+  $('#advisorContent').innerHTML = `<section class="decision-card"><p class="eyebrow">BEST NEXT MOVE · ${esc(state.stage)}</p><h3>${esc(best?.label || 'Record this shop')}</h3><p>${esc(best?.detail || 'Add the cards and prices shown in the shop to compare your options.')}</p><div class="decision-meta"><span>${confidence}</span><strong>${best ? `${best.score.toFixed(1)} strategic fit` : ''}</strong></div>${recommendationButton(best,true)}${noInfo}${milestoneHint}</section><section class="advisor-block"><h3>Other options</h3><div class="alternative-list">${alternatives || '<p class="muted">The next stage remains available if you decide to save.</p>'}</div></section><section class="advisor-block"><h3>Build coverage</h3><div class="role-list">${coverage}</div><p class="profile-summary">Plan: ${esc(state.handFocus)} · ${state.deckSize} cards${state.deckNotes?` · notes: ${esc(state.deckNotes)}`:''} · ${decision.freeSlot} open Joker slot${decision.freeSlot===1?'':'s'}</p></section><details class="memory-block"><summary>Run memory · ${state.strategyLog.length} saved stage decisions</summary><div class="memory-list">${memory}</div></details>`;
 }
 
 function openPicker(context) {
   pickerContext = context;
   const picker = $('#pickerDialog');
   const packType = context.kind === 'pack' ? state.shop.packs[context.packIndex].type : '';
-  const title = context.kind === 'owned' ? `Choose Joker for slot ${context.index + 1}` : context.kind === 'offer' ? `Choose shop Joker ${context.index + 1}` : `Choose ${packType} for pack option ${context.optionIndex + 1}`;
+  const title = context.kind === 'owned' ? `Choose Joker for slot ${context.index + 1}` : context.kind === 'offer' ? `Choose shop Joker ${context.index + 1}` : context.kind === 'milestone' ? `Rare–Legendary milestone choice ${context.index + 1}` : `Choose ${packType} for pack option ${context.optionIndex + 1}`;
   $('#pickerTitle').textContent = title;
-  const onlyJokers = context.kind === 'owned' || context.kind === 'offer';
+  const onlyJokers = context.kind === 'owned' || context.kind === 'offer' || context.kind === 'milestone';
   $('#typeFilter').disabled = onlyJokers;
   $('#typeFilter').value = onlyJokers ? 'Joker' : packType || 'All';
   $('#typeFilter').disabled = onlyJokers || context.kind === 'pack';
-  $('#rarityFilter').disabled = false;
-  $('#rarityFilter').value = 'All';
+  $('#rarityFilter').disabled = context.kind === 'milestone';
+  $('#rarityFilter').value = context.kind === 'milestone' ? 'Rare' : 'All';
   $('#cardSearch').value = '';
   $('#customName').value = '';
   $('#customDescription').value = '';
@@ -287,7 +483,8 @@ function renderCardResults() {
     if (type !== 'All' && type !== 'Custom' && card.type !== type) return false;
     if (type === 'Custom' && !state.customCards.some(custom => custom.id === card.id)) return false;
     if (onlyJokers && card.type !== 'Joker') return false;
-    if (rarity !== 'All' && card.rarity !== rarity) return false;
+    if (pickerContext.kind === 'milestone' && !['Rare','Legendary'].includes(card.rarity)) return false;
+    if (pickerContext.kind !== 'milestone' && rarity !== 'All' && card.rarity !== rarity) return false;
     const searchable = `${card.name} ${card.description} ${card.related || ''} ${card.type} ${card.rarity || ''}`.toLowerCase();
     return !query || searchable.includes(query);
   });
@@ -305,6 +502,12 @@ function chooseCard(card) {
   } else if (pickerContext.kind === 'offer') {
     const previous = state.shop.jokers[pickerContext.index];
     state.shop.jokers[pickerContext.index] = {cardId:card.id, price:previous?.price ?? (pickerContext.index === 0 ? 6 : 5), purchased:false};
+  } else if (pickerContext.kind === 'milestone') {
+    const record = milestoneOffers();
+    record.offers[pickerContext.index] = card.id;
+    record.selectedIndex = null;
+    record.resolved = false;
+    state.milestones[state.stage] = record;
   } else {
     const pack = state.shop.packs[pickerContext.packIndex];
     pack.options[pickerContext.optionIndex] = card.id;
@@ -326,6 +529,7 @@ function openPack(index) {
     if (state.money < price) return showToast('Not enough coins for this pack.');
     state.money -= price;
     pack.status = 'open';
+    logStrategy(`Opened ${pack.type} pack`, `Paid $${price}; content value is pending the visible card choices.`);
   }
   activePackIndex = index;
   persist();
@@ -337,10 +541,12 @@ function openPack(index) {
 function renderPackDialog() {
   const pack = state.shop.packs[activePackIndex];
   $('#packDialogTitle').textContent = `${pack.type} Pack`;
+  const ranked = pack.options.map((id,optionIndex)=>({card:id&&cardById(id),optionIndex})).filter(option=>option.card&&option.card.type===pack.type).map(option=>({...option,score:scoreConsumable(option.card).score})).sort((a,b)=>b.score-a.score);
+  const recommended = new Set(ranked.slice(0,pack.chooseCount).map(option=>option.optionIndex));
   const rows = pack.options.map((id, optionIndex) => {
     const card = id && cardById(id);
     const selected = pack.selected.includes(optionIndex);
-    return `<div class="pack-choice-row ${selected ? 'selected' : ''}"><button class="choice-check" type="button" data-toggle-pack-choice="${optionIndex}" aria-label="${selected ? 'Unselect' : 'Select'} option ${optionIndex + 1}">${selected ? '✓' : optionIndex + 1}</button><div class="choice-info"><strong>${card ? esc(card.name) : `Empty choice ${optionIndex + 1}`}</strong><small>${card ? `${esc(card.type)}${card.rarity ? ` · ${esc(card.rarity)}` : ''} · ${esc(card.description)}` : 'Pick a card from the searchable library.'}</small></div><button class="button button-quiet" type="button" data-pick-pack-option="${optionIndex}">${card ? 'Change' : 'Choose card'}</button></div>`;
+    return `<div class="pack-choice-row ${selected ? 'selected' : ''} ${recommended.has(optionIndex) ? 'advisor-pick' : ''}"><button class="choice-check" type="button" data-toggle-pack-choice="${optionIndex}" aria-label="${selected ? 'Unselect' : 'Select'} option ${optionIndex + 1}">${selected ? '✓' : optionIndex + 1}</button><div class="choice-info"><strong>${card ? esc(card.name) : `Empty choice ${optionIndex + 1}`}${card&&recommended.has(optionIndex)?' · Advisor pick':''}</strong><small>${card ? `${esc(card.type)}${card.rarity ? ` · ${esc(card.rarity)}` : ''} · ${esc(card.description)}` : 'Pick a card from the searchable library.'}</small></div><button class="button button-quiet" type="button" data-pick-pack-option="${optionIndex}">${card ? 'Change' : 'Choose card'}</button></div>`;
   }).join('');
   $('#packDialogContent').innerHTML = `<div class="pack-config-row"><label class="field"><span>Choices shown</span><input type="number" min="1" max="8" step="1" data-dialog-pack-field="offerCount" value="${pack.offerCount}"></label><label class="field"><span>Choose</span><input type="number" min="1" max="${pack.offerCount}" step="1" data-dialog-pack-field="chooseCount" value="${pack.chooseCount}"></label></div><p class="pack-instructions">Choose exactly ${pack.chooseCount} of ${pack.offerCount} ${pack.type} cards. This pack accepts ${pack.type} cards only.</p><div class="pack-choice-list">${rows}</div><div class="pack-dialog-footer"><small>${pack.selected.length} / ${pack.chooseCount} selected · pack cost already recorded</small><div class="pack-footer-actions"><button class="button button-quiet" id="skipPack" type="button">Skip picks</button><button class="button button-primary" id="finishPack" type="button">Record selection</button></div></div>`;
 }
@@ -362,6 +568,7 @@ function finishPack() {
       state.inventory.push({cardId:card.id,name:card.name,type:card.type,description:card.description,source:card.source,spent:false});
     }
   }
+  logStrategy(`Selected ${selectedCards.map(card=>card.name).join(', ')}`,selectedCards.map(card=>card.description).join(' · '));
   pack.status = 'done';
   pack.selected = [];
   persist();
@@ -373,6 +580,7 @@ function finishPack() {
 function skipPack() {
   const pack = state.shop.packs[activePackIndex];
   pack.status = 'done';
+  logStrategy(`Skipped ${pack.type} pack`, 'No pack picks were kept.');
   pack.selected = [];
   persist();
   $('#packDialog').close();
@@ -391,9 +599,58 @@ function buyJoker(index) {
   state.money -= price;
   state.owned[slotIndex] = {cardId:card.id,edition:'Base',sellValue:1};
   offer.purchased = true;
+  logStrategy(`Bought ${card.name}`,`Paid $${price}; ${card.description}`);
   persist();
   render();
   showToast(`${card.name} added to your build`);
+}
+
+function logStrategy(action,note='') {
+  state.strategyLog.push({stage:state.stage,action,note,money:state.money,owned:ownedCards().map(card=>card.name)});
+  state.strategyLog=state.strategyLog.slice(-30);
+}
+
+function takeMilestone(index) {
+  const record=milestoneOffers(); const cardId=record.offers[index]; const card=cardId&&cardById(cardId);
+  if(!card) return showToast('Enter this Rare–Legendary Joker first.');
+  if(record.resolved) return showToast('This milestone choice is already recorded.');
+  let slotIndex=state.owned.findIndex(slot=>!slot);
+  if(slotIndex<0){
+    const current=ownedCards(); const profile=profileFor(current); profile.cards=current;
+    const weakest=state.owned.map((slot,slotIndex)=>({slot,slotIndex,card:slot&&cardById(slot.cardId)})).filter(row=>row.card&&row.slot.edition!=='Negative').map(row=>({...row,value:ownedJokerValue(row.card,row.slot,profile)})).sort((a,b)=>a.value-b.value)[0];
+    if(!weakest) return showToast('No Joker slot is available.');
+    const refund=Math.max(0,Number(weakest.slot.sellValue)||0);
+    if(!confirm(`Choose ${card.name} and sell ${weakest.card.name} for $${refund} to free a slot?`)) return;
+    state.owned[weakest.slotIndex]=null; state.money+=refund; syncOwnedCapacity();
+    slotIndex=state.owned.findIndex(slot=>!slot);
+  }
+  if(slotIndex<0) return showToast('Free a Joker slot before taking this milestone Joker.');
+  state.owned[slotIndex]={cardId:card.id,edition:'Base',sellValue:1};
+  record.selectedIndex=index; record.resolved=true; state.milestones[state.stage]=record;
+  logStrategy(`Milestone: took ${card.name}`,card.description);
+  persist();render();showToast(`${card.name} added to the run`);
+}
+
+function performReplacement(offerIndex,slotIndex) {
+  const offer=state.shop.jokers[offerIndex];const card=offer&&offer.cardId&&cardById(offer.cardId);const slot=state.owned[slotIndex];
+  if(!card||!slot) return showToast('That trade is no longer available.');
+  const price=Math.max(0,Number(offer.price)||0);const refund=Math.max(0,Number(slot.sellValue)||0);
+  if(state.money+refund<price) return showToast('You do not have enough coins after selling that Joker.');
+  const oldCard=cardById(slot.cardId);state.money+=refund-price;
+  state.owned[slotIndex]={cardId:card.id,edition:'Base',sellValue:1};offer.purchased=true;
+  logStrategy(`Sold ${oldCard?.name||'Joker'} for ${card.name}`,`Refund $${refund}; paid $${price}.`);
+  persist();render();showToast(`Sold ${oldCard?.name||'Joker'} and bought ${card.name}`);
+}
+
+function advanceStage() {
+  if(state.shop.packs.some(pack=>pack.status==='open')) return showToast('Finish or skip the open pack before advancing.');
+  if(state.stage==='12-3') return showToast('12-3 is the last tracked stage. Start a new run when you are ready.');
+  const decision=latestRecommendation;
+  logStrategy('Saved shop / advanced',decision?`Advisor suggested: ${decision.label}.`:'No recommendation was available.');
+  state.stage=nextStage(state.stage);state.round=stageOrdinal(state.stage);
+  state.shop.jokers=state.shop.jokers.map(offer=>({cardId:null,price:Math.max(0,Number(offer.price)||0),purchased:false}));
+  state.shop.packs=state.shop.packs.map(pack=>({...blankPack(pack.type,pack.price),offerCount:pack.offerCount,chooseCount:pack.chooseCount,options:Array.from({length:pack.offerCount},()=>null)}));
+  persist();render();showToast(`Stage ${state.stage} started. Your acquired Jokers and run memory stay.`);
 }
 
 function bindEvents() {
@@ -402,9 +659,17 @@ function bindEvents() {
     state = freshState(state.runNumber + 1);
     persist(); render(); showToast('New run started');
   });
-  $('#roundInput').addEventListener('change', event => { state.round = Math.max(1, Number(event.target.value) || 1); persist(); render(); });
+  $('#stageInput').addEventListener('change', event => {
+    const stage=parseStage(event.target.value);
+    if(!stage){event.target.value=state.stage;return showToast('Use a stage from 1-1 through 12-3, such as 3-2.');}
+    state.stage=stage;state.round=stageOrdinal(stage);persist();render();
+  });
   $('#moneyInput').addEventListener('change', event => { state.money = Math.max(0, Number(event.target.value) || 0); persist(); render(); });
   $('#goalInput').addEventListener('change', event => { state.goal = event.target.value; persist(); render(); });
+  $('#handFocusInput').addEventListener('change', event => { state.handFocus=HAND_FOCI.includes(event.target.value)?event.target.value:'Balanced';persist();renderAdvisor(); });
+  $('#deckSizeInput').addEventListener('change', event => { state.deckSize=clamp(event.target.value,1,208,52);persist();renderRun();renderAdvisor(); });
+  $('#deckNotesInput').addEventListener('input', event => { state.deckNotes=String(event.target.value||'').slice(0,180);persist();renderAdvisor(); });
+  $('#rerollCost').addEventListener('change', event => { state.rerollCost=Math.max(0,Number(event.target.value)||0);persist();renderAdvisor(); });
   $('#ownedLayoutInput').addEventListener('change', event => { state.ownedLayout = event.target.value; persist(); renderOwned(); });
   $('#baseSlotsInput').addEventListener('change', event => {
     const previous = state.baseSlots;
@@ -417,25 +682,40 @@ function bindEvents() {
     }
     persist(); renderOwned(); renderAdvisor();
   });
-  for (const input of ['scoreChipsInput','scoreMultInput']) {
-    $(`#${input}`).addEventListener('input', event => {
-      state.scoreCalc[input === 'scoreChipsInput' ? 'chips' : 'mult'] = Math.max(0, Number(event.target.value)||0);
-      persist(); renderScoreCalc(false);
-    });
-  }
-  $('#nextRound').addEventListener('click', () => {
-    if (state.shop.packs.some(pack => pack.status === 'open')) return showToast('Finish or skip the open pack before advancing.');
-    state.round += 1;
-    state.shop.jokers = state.shop.jokers.map(offer => ({cardId:null,price:Math.max(0,Number(offer.price)||0),purchased:false}));
-    state.shop.packs = state.shop.packs.map(pack => ({...blankPack(pack.type,pack.price),offerCount:pack.offerCount,chooseCount:pack.chooseCount,options:Array.from({length:pack.offerCount},()=>null)}));
-    persist(); render(); showToast(`Round ${state.round} started. Your acquired Jokers stay in this run.`);
-  });
+  $('#nextRound').addEventListener('click', advanceStage);
   $('#rerollButton').addEventListener('click', () => {
-    const price = Math.max(0, Number($('#rerollCost').value) || 0);
+    const price = Math.max(0, Number(state.rerollCost) || 0);
     if (state.money < price) return showToast('Not enough coins to reroll.');
     state.money -= price;
+    logStrategy(`Rerolled Jokers for $${price}`,'The new offers still need to be entered before the next comparison.');
     state.shop.jokers = state.shop.jokers.map((offer,index) => ({cardId:null,price:Math.max(0,Number(offer.price)||(index===0?6:5)),purchased:false}));
     persist(); render(); showToast('Joker offers cleared for the reroll');
+  });
+  $('#advisorContent').addEventListener('click', event => {
+    const buy=event.target.closest('[data-advisor-buy]');
+    const replace=event.target.closest('[data-advisor-replace]');
+    const pack=event.target.closest('[data-advisor-pack]');
+    const picks=event.target.closest('[data-advisor-picks]');
+    const reroll=event.target.closest('[data-advisor-reroll]');
+    const advance=event.target.closest('[data-advisor-advance]');
+    const milestone=event.target.closest('[data-advisor-milestone]');
+    if(buy)return buyJoker(Number(buy.dataset.advisorBuy));
+    if(replace)return performReplacement(Number(replace.dataset.advisorReplace),Number(replace.dataset.advisorSlot));
+    if(pack)return openPack(Number(pack.dataset.advisorPack));
+    if(picks){
+      const index=Number(picks.dataset.advisorPicks);const target=state.shop.packs[index];
+      if(!target)return;
+      target.selected=target.options.map((id,optionIndex)=>({id,optionIndex})).filter(item=>item.id&&cardById(item.id)?.type===target.type).map(item=>item.optionIndex).slice(0,target.chooseCount);
+      persist();activePackIndex=index;renderPackDialog();$('#packDialog').showModal();return;
+    }
+    if(reroll)return $('#rerollButton').click();
+    if(advance)return advanceStage();
+    if(milestone)return takeMilestone(Number(milestone.dataset.advisorMilestone));
+  });
+  $('#milestonePanel').addEventListener('click',event=>{
+    const edit=event.target.closest('[data-milestone-edit]');const take=event.target.closest('[data-milestone-take]');
+    if(edit)return openPicker({kind:'milestone',index:Number(edit.dataset.milestoneEdit)});
+    if(take)return takeMilestone(Number(take.dataset.milestoneTake));
   });
   $('#ownedSlots').addEventListener('click', event => {
     const open = event.target.closest('[data-open-owned]');
@@ -492,17 +772,17 @@ function bindEvents() {
   });
   $('#addJokerOffer').addEventListener('click', () => {
     if (state.shop.jokers.length >= 8) return showToast('The shop can track up to 8 Joker offers.');
-    state.shop.jokers.push({cardId:null,price:5,purchased:false}); persist(); renderOffers();
+    state.shop.jokers.push({cardId:null,price:5,purchased:false}); persist(); renderOffers();renderAdvisor();
   });
   $('#addPackOffer').addEventListener('click', () => {
     if (state.shop.packs.length >= 8) return showToast('The shop can track up to 8 booster packs.');
-    state.shop.packs.push(blankPack('Prop')); persist(); renderPacks();
+    state.shop.packs.push(blankPack('Prop')); persist(); renderPacks();renderAdvisor();
   });
   $('#packOffers').addEventListener('input', event => {
     const field = event.target.closest('[data-pack-field]'); if (!field) return;
     const pack = state.shop.packs[Number(field.dataset.packIndex)];
     if (field.dataset.packField === 'price') pack.price = Math.max(0, Number(field.value)||0);
-    persist();
+    persist();renderAdvisor();
   });
   $('#packOffers').addEventListener('change', event => {
     const field = event.target.closest('[data-pack-field]'); if (!field) return;
@@ -510,7 +790,7 @@ function bindEvents() {
     if (field.dataset.packField === 'offerCount') resizePack(pack, clamp(field.value,1,8,3));
     if (field.dataset.packField === 'chooseCount') pack.chooseCount = clamp(field.value,1,pack.offerCount,1);
     if (field.dataset.packField === 'type' && PACK_TYPES.includes(field.value)) { pack.type = field.value; pack.options = Array.from({length:pack.offerCount},()=>null); pack.selected = []; }
-    persist(); renderPacks();
+    persist(); renderPacks();renderAdvisor();
   });
   $('#packOffers').addEventListener('click', event => {
     const open = event.target.closest('[data-open-pack]'); if (open) openPack(Number(open.dataset.openPack));
@@ -555,7 +835,7 @@ function bindEvents() {
   });
   $('#inventoryList').addEventListener('click', event => {
     const button = event.target.closest('[data-toggle-inventory]'); if (!button) return;
-    const item = state.inventory[Number(button.dataset.toggleInventory)]; item.spent = !item.spent; persist(); renderInventory();
+    const item = state.inventory[Number(button.dataset.toggleInventory)]; item.spent = !item.spent; persist(); renderInventory();renderAdvisor();
   });
   $('#exportRun').addEventListener('click', exportRun);
   $('#importRun').addEventListener('click', () => $('#importFile').click());

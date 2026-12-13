@@ -4,15 +4,17 @@ A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pa
 
 ## Features
 
-- Record a run's round, coins, goal, configurable base Joker slots (Negative editions add slots), current Joker offers, and typed booster offers.
+- Record a run's ante-round stage, coins, goal, hand/deck plan, deck size and notes, configurable base Joker slots (Negative editions add slots), current Joker offers, and typed booster offers.
 - Keep acquired Jokers through every round until they are sold or a new run starts. Choose a row, grid, or scrollable row layout, and move Jokers left or right to set their order.
 - Track as many as eight Joker offers and eight booster offers. Booster types are fixed to Joker, Prop, or Ghost; names cannot be entered. Each type only accepts matching catalog cards.
-- Estimate a hand score from manually entered Chips × final Mult. This calculator does not simulate each Joker's trigger logic.
+- Get a ranked next-move recommendation that compares buying, selling to buy an upgrade, opening a typed pack, rerolling, or saving for the next stage.
 - Search card names and effect text across 131 Jokers, 28 Prop cards, and 19 Ghost cards.
 - Configure each typed booster pack from 1 to 8 choices and select any number up to the configured pick count, including cases such as 5 choose 2. Skip an opened pack without recording picks if needed.
 - Keep the run in browser storage, or export/import it as JSON. **New run** clears the active run in that browser.
-- Advance rounds while preserving the acquired build and inventory; refresh the shop offers for the new round.
-- Show transparent role coverage and heuristic offer fit based on recorded effect text, build themes, and affordability.
+- Advance stages while preserving the acquired build, inventory, and decision history; refresh shop offers for the new stage.
+- At stages 3-3, 8-3, and 12-3, enter three Rare–Legendary Joker choices and compare them before taking one.
+- Rank entered Prop/Ghost/Joker pack choices for the configured pick count, including multi-pick packs. Deck manipulation effects consider deck size and the selected hand/deck plan.
+- Show role coverage, long-term scaling value, costs, selling alternatives, and the effect text behind each recommendation.
 
 The catalog includes source PDF/page references for visual confirmation. Astrology cards are not cataloged as selectable cards; Prop/Ghost effect descriptions may mention creating one.
 
@@ -27,7 +29,7 @@ The site requests `data/cards.json`, so view it through GitHub Pages or a local 
 
 ## Strategy notes
 
-The current advisor is an explainable heuristic, not an exact scoring simulator. It identifies broad scoring roles (Scores/chips, Mult, X Mult, economy, scaling, and triggers), matches text themes, and considers affordability. It does not calculate a guaranteed E+ result or apply pack effects to the deck. Exact optimization needs the game's scoring order, hand and deck state, card trigger timing, and effect-specific reset rules represented as structured data.
+The advisor is an explainable strategy estimate, not a guarantee of E+ damage. It compares the entire currently recorded shop state using the supplied effect catalog, role coverage, hand focus, deck notes and size, stage remaining, prices, reserve, and Joker slot cost. Pack contents and reroll odds stay uncertain until the visible cards are recorded. Individual playing cards and their editions/seals are not represented as a full card-by-card deck, so destructive or conversion effects need the user's deck notes and in-game judgment.
 
 ## Card catalog sources
 

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#111816">
   <meta name="description" content="Track JokerMTT runs, shop offers, Jokers, and booster pack picks.">
   <title>JokerMTT Builder</title>
-  <link rel="stylesheet" href="./styles.css?v=20261213-2">
-  <script defer src="./app.js?v=20261213-2"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261213-3">
+  <script defer src="./app.js?v=20261213-3"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -34,9 +34,12 @@
           <span class="run-badge" id="runBadge">RUN 01</span>
         </div>
         <div class="run-fields">
-          <label class="field"><span>Round</span><input id="roundInput" type="number" min="1" step="1"></label>
+          <label class="field"><span>Stage (ante-round)</span><input id="stageInput" type="text" inputmode="numeric" placeholder="1-1" pattern="(?:[1-9]|1[0-2])-[1-3]" aria-describedby="stageHelp"><small id="stageHelp">Enter 1-1 through 12-3</small></label>
           <label class="field currency-field"><span>Coins / gold</span><span class="money-input"><b>$</b><input id="moneyInput" type="number" min="0" step="1" inputmode="numeric"></span></label>
           <label class="field"><span>Goal</span><select id="goalInput"><option>E+ damage</option><option>Survive next round</option><option>Build economy</option><option>Scale long term</option></select></label>
+          <label class="field"><span>Hand / deck plan</span><select id="handFocusInput"></select></label>
+          <label class="field"><span>Cards remaining</span><input id="deckSizeInput" type="number" min="1" max="208" step="1" inputmode="numeric"></label>
+          <label class="field deck-notes-field"><span>Deck notes (optional)</span><input id="deckNotesInput" type="text" maxlength="180" placeholder="e.g. mostly Queens and Hearts"></label>
         </div>
       </section>
 
@@ -48,31 +51,27 @@
         <div id="ownedSlots" class="owned-slots" aria-live="polite"></div>
       </section>
 
-      <section class="score-calculator panel" aria-label="Manual score estimate">
-        <div class="score-copy"><p class="eyebrow">QUICK CALCULATOR</p><h2>Hand score estimate</h2><p>Enter the Chips and final Mult you expect after effects resolve.</p></div>
-        <div class="score-fields"><label class="field"><span>Chips</span><input id="scoreChipsInput" type="number" min="0" step="any" value="0" inputmode="decimal"></label><span class="score-times" aria-hidden="true">×</span><label class="field"><span>Final Mult</span><input id="scoreMultInput" type="number" min="0" step="any" value="1" inputmode="decimal"></label><div class="score-result"><span>Estimated score</span><strong id="scoreTotal">0</strong><small id="scoreTargetStatus">Chips × Mult · manual estimate</small></div></div>
-      </section>
-
       <div class="shop-layout">
         <section class="shop-panel panel">
           <div class="shop-heading">
-            <div><p class="eyebrow">ROUND <span id="shopRound">1</span> · ACTIVE RUN</p><h2>Shop</h2></div>
+            <div><p class="eyebrow">STAGE <span id="shopRound">1-1</span> · ACTIVE RUN</p><h2>Shop</h2></div>
             <div class="reroll-control"><label class="field compact"><span>Reroll</span><span class="money-input"><b>$</b><input id="rerollCost" type="number" min="0" step="1" value="5"></span></label><button class="button button-quiet" id="rerollButton" type="button">↻ Reroll</button></div>
           </div>
 
-          <div class="shop-subhead"><span>Joker offers</span><span class="line"></span><span class="muted">Select an offer to record it</span><button class="text-button" id="addJokerOffer" type="button">＋ Add offer</button></div>
+          <section id="milestonePanel" class="milestone-panel" hidden aria-live="polite"></section>
+          <div class="shop-subhead"><span>Joker offers</span><span class="line"></span><span class="muted">Select the Jokers in today's shop</span><button class="text-button" id="addJokerOffer" type="button">＋ Add offer</button></div>
           <div id="jokerOffers" class="joker-offers"></div>
 
           <div class="shop-subhead shop-subhead-spaced"><span>Booster packs</span><span class="line"></span><span class="muted">Joker · Prop · Ghost packs only</span><button class="text-button" id="addPackOffer" type="button">＋ Add pack</button></div>
           <div id="packOffers" class="pack-offers"></div>
-          <div class="shop-footer"><span class="muted">Next round refreshes shop offers. Your Jokers and recorded pack cards stay with the run.</span><button class="button button-primary" id="nextRound" type="button">Next round <span aria-hidden="true">››</span></button></div>
+          <div class="shop-footer"><span class="muted">The advisor compares buying, rerolling, packs, selling, and saving for the next stage.</span><button class="button button-quiet" id="nextRound" type="button">Next stage <span aria-hidden="true">››</span></button></div>
         </section>
 
         <aside class="advisor-panel panel" aria-label="Build guidance">
           <div class="section-heading advisor-heading"><div><p class="eyebrow">LIVE BUILD NOTES</p><h2>Strategy guide</h2></div><span class="advisor-spark">✦</span></div>
-          <div class="goal-card"><span class="goal-label">CURRENT GOAL</span><strong id="goalSummary">E+ damage</strong><p>The goal stays attached to this run as your shop state changes.</p></div>
+          <div class="goal-card"><span class="goal-label">CURRENT GOAL</span><strong id="goalSummary">E+ damage</strong><p>The plan carries through the run and weighs immediate survival against long-term scaling.</p></div>
           <div id="advisorContent" class="advisor-content" aria-live="polite"></div>
-          <div class="engine-note"><strong>Scoring model status</strong><p>This first version ranks build fit from card text, role coverage, and affordability. It does not claim an exact E+ score yet; that needs full hand, deck, trigger, and scoring-order state.</p></div>
+          <div class="engine-note"><strong>What the advisor can know</strong><p>It uses the supplied card effects, your shop, money, Joker slots, hand plan, deck size, and stage. Pack contents and random reroll odds are unknown until you record the shown cards, so those comparisons are labeled as estimates.</p></div>
         </aside>
       </div>
 
