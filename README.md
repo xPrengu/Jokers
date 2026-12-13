@@ -15,6 +15,7 @@ A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pa
 - At stages 3-3, 8-3, and 12-3, enter three free Rare–Legendary Joker choices, compare them, and take one before advancing.
 - Rank entered Prop/Ghost/Joker pack choices for the configured pick count, including multi-pick packs. For targeted Prop cards, show suggested exact rank/suit targets from tracked key cards, Joker synergies, hand focus, and deck notes.
 - Show role coverage, long-term scaling value, costs, selling alternatives, and the effect text behind each recommendation.
+- Keep the full build notes in a slide-out side panel that can be opened or dismissed without taking space from the shop; the compact next-move recommendation stays visible while you work.
 
 The catalog includes source PDF/page references for visual confirmation. Astrology cards are not cataloged as selectable cards; Prop/Ghost effect descriptions may mention creating one.
 

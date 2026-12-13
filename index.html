@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#111816">
   <meta name="description" content="Track JokerMTT runs, shop offers, Jokers, and booster pack picks.">
   <title>JokerMTT Builder</title>
-  <link rel="stylesheet" href="./styles.css?v=20261213-6">
-  <script defer src="./app.js?v=20261213-6"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261213-7">
+  <script defer src="./app.js?v=20261213-7"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -84,12 +84,6 @@
           <div class="shop-footer"><span class="muted">The advisor compares buying, rerolling, packs, selling, and saving for the next stage.</span><button class="button button-quiet" id="nextRound" type="button">Next stage <span aria-hidden="true">››</span></button></div>
         </section>
 
-        <aside class="advisor-panel panel" aria-label="Build guidance">
-          <div class="section-heading advisor-heading"><div><p class="eyebrow">LIVE BUILD NOTES</p><h2>Strategy guide</h2></div><span class="advisor-spark">✦</span></div>
-          <div class="goal-card"><span class="goal-label">CURRENT GOAL</span><strong id="goalSummary">E+ damage</strong><p>The plan carries through the run and weighs immediate survival against long-term scaling.</p></div>
-          <div id="advisorContent" class="advisor-content" aria-live="polite"></div>
-          <div class="engine-note"><strong>What the advisor can know</strong><p>It uses the supplied card effects, your shop, money, Joker slots, hand plan, deck size, and stage. Pack contents and random reroll odds are unknown until you record the shown cards, so those comparisons are labeled as estimates.</p></div>
-        </aside>
       </div>
 
       <section class="inventory-section panel">
@@ -99,6 +93,15 @@
       <p class="footer-note">Card names and effects are transcribed from the supplied Joker, Prop, and Ghost references. Use source page labels in the picker to check the original.</p>
     </main>
   </div>
+
+  <aside id="advisorPanel" class="advisor-panel panel" role="dialog" aria-modal="false" aria-labelledby="advisorTitle" aria-hidden="true" inert>
+    <div class="section-heading advisor-heading"><div><p class="eyebrow">LIVE BUILD NOTES</p><h2 id="advisorTitle">Strategy guide</h2></div><button class="icon-button" id="closeAdvisor" type="button" aria-label="Hide build notes">×</button></div>
+    <div class="goal-card"><span class="goal-label">CURRENT GOAL</span><strong id="goalSummary">E+ damage</strong><p>The plan carries through the run and weighs immediate survival against long-term scaling.</p></div>
+    <div id="advisorContent" class="advisor-content" aria-live="polite"></div>
+    <div class="engine-note"><strong>What the advisor can know</strong><p>It uses the supplied card effects, your shop, money, Joker slots, hand plan, deck size, and stage. Pack contents and random reroll odds are unknown until you record the shown cards, so those comparisons are labeled as estimates.</p></div>
+  </aside>
+  <button id="advisorToggle" class="advisor-toggle" type="button" aria-controls="advisorPanel" aria-expanded="false" aria-label="Show build notes" title="Show build notes"><span class="advisor-toggle-spark" aria-hidden="true">✦</span><span>Build notes</span></button>
+  <div id="advisorBackdrop" class="advisor-backdrop" hidden></div>
 
   <dialog id="pickerDialog" class="dialog-card">
     <div class="dialog-head"><div><p class="eyebrow">CARD LIBRARY</p><h2 id="pickerTitle">Choose a card</h2></div><button class="icon-button" id="closePicker" type="button" aria-label="Close picker">×</button></div>

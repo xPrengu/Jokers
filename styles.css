@@ -407,3 +407,80 @@ dialog.dialog-card[open] { animation: dialog-arrive .18s ease-out both; }
   .advisor-panel { grid-area: advisor; }
   .shop-panel { grid-area: shop; }
 }
+
+/* Keep build guidance available as an optional drawer without taking shop space. */
+.shop-layout { display: block; }
+body.advisor-open { overflow: hidden; }
+.advisor-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 31;
+  width: min(420px, calc(100vw - 42px));
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 20px;
+  border-radius: 16px 0 0 16px;
+  background: linear-gradient(145deg, #202a24, #151c18 80%);
+  box-shadow: -20px 0 50px #0009;
+  transform: translateX(calc(100% + 10px));
+  transition: transform .24s cubic-bezier(.2,.75,.25,1);
+  animation: none;
+  pointer-events: none;
+}
+.advisor-panel.is-open { transform: translateX(0); pointer-events: auto; }
+.advisor-heading {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0 -18px 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid #ffffff15;
+  background: #1d2721;
+}
+.advisor-heading h2 { font-size: 17px; }
+.advisor-heading .eyebrow { margin-bottom: 3px; }
+.advisor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #050906bd;
+  backdrop-filter: blur(2px);
+  animation: advisor-backdrop-in .18s ease-out both;
+}
+.advisor-backdrop[hidden] { display: none; }
+@keyframes advisor-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.advisor-toggle {
+  position: fixed;
+  z-index: 29;
+  top: 50%;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 106px;
+  min-width: 37px;
+  padding: 12px 8px;
+  border: 1px solid #638262;
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  color: #d9f5dc;
+  background: linear-gradient(180deg, #29432f, #18251c);
+  box-shadow: 0 8px 22px #0008;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .03em;
+  writing-mode: vertical-rl;
+  transform: translateY(-50%);
+  transition: background .16s, border-color .16s;
+}
+.advisor-toggle:hover { border-color: #9bdca2; background: linear-gradient(180deg, #385b3e, #1d3022); }
+.advisor-toggle-spark { color: var(--gold); font-size: 16px; }
+.advisor-toggle:focus-visible { outline-offset: -4px; }
+@media (max-width: 700px) {
+  .advisor-panel { padding: 0 14px 16px; }
+  .advisor-heading { margin: 0 -14px 10px; padding: 14px; }
+  .advisor-toggle { min-height: 94px; min-width: 34px; padding: 10px 7px; font-size: 9px; }
+}

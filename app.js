@@ -830,6 +830,47 @@ function handleAdvisorAction(event) {
 }
 
 function bindEvents() {
+  const advisorPanel = $('#advisorPanel');
+  const advisorToggle = $('#advisorToggle');
+  const advisorBackdrop = $('#advisorBackdrop');
+  const setAdvisorOpen = open => {
+    advisorPanel.classList.toggle('is-open', open);
+    advisorPanel.setAttribute('aria-hidden', String(!open));
+    advisorPanel.setAttribute('aria-modal', String(open));
+    advisorPanel.inert = !open;
+    advisorToggle.setAttribute('aria-expanded', String(open));
+    advisorToggle.setAttribute('aria-label', open ? 'Build notes panel open' : 'Show build notes');
+    advisorToggle.title = open ? 'Build notes panel open' : 'Show build notes';
+    advisorToggle.inert = open;
+    $('.app-shell').inert = open;
+    advisorBackdrop.hidden = !open;
+    document.body.classList.toggle('advisor-open', open);
+    if (open) $('#closeAdvisor').focus();
+    else advisorToggle.focus();
+  };
+  advisorToggle.addEventListener('click', () => setAdvisorOpen(!advisorPanel.classList.contains('is-open')));
+  $('#closeAdvisor').addEventListener('click', () => setAdvisorOpen(false));
+  advisorBackdrop.addEventListener('click', () => setAdvisorOpen(false));
+  document.addEventListener('keydown', event => {
+    if (!advisorPanel.classList.contains('is-open')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setAdvisorOpen(false);
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = [...advisorPanel.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+      .filter(element => !element.inert && element.getClientRects().length);
+    if (!focusable.length) { event.preventDefault(); return; }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !advisorPanel.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !advisorPanel.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
+  });
+
   $('#newRun').addEventListener('click', () => {
     if (!confirm('Start a new run? This clears the current run from this browser. Export it first if you want to keep a copy.')) return;
     state = freshState(state.runNumber + 1);
