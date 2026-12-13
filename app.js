@@ -166,6 +166,9 @@ function renderRun() {
   $('#deckNotesInput').value = state.deckNotes;
   $('#shopRound').textContent = state.stage;
   $('#goalSummary').textContent = state.goal;
+  const milestonePending = currentMilestone() && !milestoneOffers().resolved;
+  $('#nextRound').disabled = milestonePending;
+  $('#nextRound').title = milestonePending ? 'Enter all three Rare–Legendary choices and take one before advancing.' : '';
 }
 
 function renderOwned() {
@@ -450,13 +453,14 @@ function renderAdvisor() {
   const coverage = [...core,'Economy','Scaling','Triggers','Joker slot'].map(role=>`<span class="role-chip ${profile.roles.has(role)?'':'missing'}">${profile.roles.has(role)?'✓':'＋'} ${role}</span>`).join('');
   const decision = buildRecommendation(); latestRecommendation = decision.best;
   const best = decision.best;
-  const confidence = best?.kind==='input' ? 'Waiting on the three visible milestone choices.' : best?.kind==='pack'||best?.kind==='pack-open'||best?.kind==='reroll' ? 'Estimate · random contents or offer odds are not known.' : 'Compared against the currently recorded shop options and run state.';
+  const confidence = best?.kind==='input' ? 'Waiting on the three visible milestone choices.' : best?.kind==='milestone' ? 'Compared the three free milestone choices against your current build.' : best?.kind==='pack'||best?.kind==='pack-open'||best?.kind==='reroll' ? 'Estimate · random contents or offer odds are not known.' : 'Compared against the currently recorded shop options and run state.';
   const alternatives = decision.alternatives.map(action=>`<div class="alternative-row"><div><strong>${esc(action.label)}</strong><small>${esc(action.detail)}</small></div><span>${action.score.toFixed(1)}</span>${recommendationButton(action)}</div>`).join('');
   const memory = state.strategyLog.slice(-3).reverse().map(entry=>`<div class="memory-row"><strong>${esc(entry.stage)}</strong><span>${esc(entry.action)}</span><small>${esc(entry.note || '')}</small></div>`).join('') || '<p class="muted">Shop decisions are saved here as you advance stages.</p>';
   const milestoneHint = state.stage!=='12-3'&&SPECIAL_STAGES.has(nextStage(state.stage)) ? `<p class="milestone-reminder">Next stage ${esc(nextStage(state.stage))} is a 3-Joker Rare–Legendary choice. Plan your open slots and money before advancing.</p>` : '';
   const hasRecordedOffer = state.shop.jokers.some(offer=>Boolean(offer.cardId));
   const noInfo = !hasRecordedOffer && !currentMilestone() ? '<p class="advisor-warning">No Joker offers are recorded. Add the shop Jokers you see to compare Buy, Reroll, Pack, and Save accurately.</p>' : '';
-  $('#advisorContent').innerHTML = `<section class="decision-card"><p class="eyebrow">BEST NEXT MOVE · ${esc(state.stage)}</p><h3>${esc(best?.label || 'Record this shop')}</h3><p>${esc(best?.detail || 'Add the cards and prices shown in the shop to compare your options.')}</p><div class="decision-meta"><span>${confidence}</span><strong>${best ? `${best.score.toFixed(1)} strategic fit` : ''}</strong></div>${recommendationButton(best,true)}${noInfo}${milestoneHint}</section><section class="advisor-block"><h3>Other options</h3><div class="alternative-list">${alternatives || '<p class="muted">The next stage remains available if you decide to save.</p>'}</div></section><section class="advisor-block"><h3>Build coverage</h3><div class="role-list">${coverage}</div><p class="profile-summary">Plan: ${esc(state.handFocus)} · ${state.deckSize} cards${state.deckNotes?` · notes: ${esc(state.deckNotes)}`:''} · ${decision.freeSlot} open Joker slot${decision.freeSlot===1?'':'s'}</p></section><details class="memory-block"><summary>Run memory · ${state.strategyLog.length} saved stage decisions</summary><div class="memory-list">${memory}</div></details>`;
+  const emptyAlternatives = currentMilestone() && !milestoneOffers().resolved ? 'Enter all three Rare–Legendary choices, then take one before advancing.' : 'The next stage remains available if you decide to save.';
+  $('#advisorContent').innerHTML = `<section class="decision-card"><p class="eyebrow">BEST NEXT MOVE · ${esc(state.stage)}</p><h3>${esc(best?.label || 'Record this shop')}</h3><p>${esc(best?.detail || 'Add the cards and prices shown in the shop to compare your options.')}</p><div class="decision-meta"><span>${confidence}</span><strong>${best ? `${best.score.toFixed(1)} strategic fit` : ''}</strong></div>${recommendationButton(best,true)}${noInfo}${milestoneHint}</section><section class="advisor-block"><h3>Other options</h3><div class="alternative-list">${alternatives || `<p class="muted">${emptyAlternatives}</p>`}</div></section><section class="advisor-block"><h3>Build coverage</h3><div class="role-list">${coverage}</div><p class="profile-summary">Plan: ${esc(state.handFocus)} · ${state.deckSize} cards${state.deckNotes?` · notes: ${esc(state.deckNotes)}`:''} · ${decision.freeSlot} open Joker slot${decision.freeSlot===1?'':'s'}</p></section><details class="memory-block"><summary>Run memory · ${state.strategyLog.length} saved stage decisions</summary><div class="memory-list">${memory}</div></details>`;
 }
 
 function openPicker(context) {
