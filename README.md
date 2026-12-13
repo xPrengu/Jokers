@@ -12,7 +12,7 @@ A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pa
 - Configure each typed booster pack from 1 to 8 choices and select any number up to the configured pick count, including cases such as 5 choose 2. Skip an opened pack without recording picks if needed.
 - Keep the run in browser storage, or export/import it as JSON. **New run** clears the active run in that browser.
 - Advance stages while preserving the acquired build, inventory, and decision history; refresh shop offers for the new stage.
-- At stages 3-3, 8-3, and 12-3, enter three Rare–Legendary Joker choices and compare them before taking one.
+- At stages 3-3, 8-3, and 12-3, enter three free Rare–Legendary Joker choices, compare them, and take one before advancing.
 - Rank entered Prop/Ghost/Joker pack choices for the configured pick count, including multi-pick packs. Deck manipulation effects consider deck size and the selected hand/deck plan.
 - Show role coverage, long-term scaling value, costs, selling alternatives, and the effect text behind each recommendation.
 
