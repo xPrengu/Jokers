@@ -1,0 +1,1604 @@
+[
+  {
+    "id": "joker-killer",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Killer",
+    "description": "+200 Scores, but hand side -1.",
+    "related": "",
+    "source": "Common (1).pdf, p. 1"
+  },
+  {
+    "id": "joker-antique",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Antique",
+    "description": "Poker poker hand level +2.",
+    "related": "",
+    "source": "Common (1).pdf, p. 2"
+  },
+  {
+    "id": "joker-big-eater",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Big Eater",
+    "description": "+12 Mult. At the end of the round, it will eat Gros Michel and make Mult +15 (currently +12 Mult).",
+    "related": "",
+    "source": "Common (1).pdf, p. 3"
+  },
+  {
+    "id": "joker-swashbuckler",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Swashbuckler",
+    "description": "Adds the sell value of all other owned JOKERs to Mult (currently +0 Mult).",
+    "related": "",
+    "source": "Common (1).pdf, p. 4"
+  },
+  {
+    "id": "joker-golden-ticket",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Golden Ticket",
+    "description": "Played Gold cards earn $4 when scoring.",
+    "related": "Gold Card: $3 if this card is held in hand at end of round.",
+    "source": "Common (1).pdf, p. 5"
+  },
+  {
+    "id": "joker-smiley-face",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Smiley Face",
+    "description": "Played face cards (JQK) give +5 Mult when scoring.",
+    "related": "",
+    "source": "Common (1).pdf, p. 6"
+  },
+  {
+    "id": "joker-bull",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Bull",
+    "description": "+2 Scores for each $1 you have (currently +0 Scores).",
+    "related": "",
+    "source": "Common (1).pdf, p. 7"
+  },
+  {
+    "id": "joker-hallucination",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Hallucination",
+    "description": "1 in 2 chance to create a Prop Card when any Booster Pack is opened (must have room).",
+    "related": "",
+    "source": "Common (1).pdf, p. 8"
+  },
+  {
+    "id": "joker-reserved-parking",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Reserved Parking",
+    "description": "Each face card (JQK) held in hand has a 1 in 2 chance to give $1.",
+    "related": "",
+    "source": "Common (1).pdf, p. 9"
+  },
+  {
+    "id": "joker-photograph",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Photograph",
+    "description": "First played face card (JQK) gives X2 Mult when scoring.",
+    "related": "",
+    "source": "Common (1).pdf, p. 10"
+  },
+  {
+    "id": "joker-square-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Square Joker",
+    "description": "This JOKER gains +4 Scores if played hand has exactly 4 cards (currently +0 Scores).",
+    "related": "",
+    "source": "Common (1).pdf, p. 11"
+  },
+  {
+    "id": "joker-red-card",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Red Card",
+    "description": "This JOKER gains +3 Mult when any Booster Pack is skipped (currently +0 Mult).",
+    "related": "",
+    "source": "Common (1).pdf, p. 12"
+  },
+  {
+    "id": "joker-cavendish",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Cavendish",
+    "description": "X3 Mult. 1 in 1000 chance this card is destroyed at end of round.",
+    "related": "",
+    "source": "Common (1).pdf, p. 13"
+  },
+  {
+    "id": "joker-superposition",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Superposition",
+    "description": "Creates a Prop Card if the scoring cards in the played hand include an Ace and a Straight.",
+    "related": "",
+    "source": "Common (1).pdf, p. 14"
+  },
+  {
+    "id": "joker-blue-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Blue Joker",
+    "description": "+2 Scores for each remaining card in Deck (currently +0 Scores).",
+    "related": "",
+    "source": "Common (1).pdf, p. 15"
+  },
+  {
+    "id": "joker-ice-cream",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Ice Cream",
+    "description": "+150 Scores; -10 Scores after each hand played.",
+    "related": "",
+    "source": "Common (1).pdf, p. 16"
+  },
+  {
+    "id": "joker-runner",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Runner",
+    "description": "Gains +15 Scores if played hand contains a Straight (currently +0 Scores).",
+    "related": "",
+    "source": "Common (1).pdf, p. 17"
+  },
+  {
+    "id": "joker-egg",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Egg",
+    "description": "Gains $3 of sell value at end of round.",
+    "related": "",
+    "source": "Common (1).pdf, p. 18"
+  },
+  {
+    "id": "joker-space-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Space Joker",
+    "description": "1 in 3 chance to upgrade level of played poker hand.",
+    "related": "",
+    "source": "Common (1).pdf, p. 19"
+  },
+  {
+    "id": "joker-business-card",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Business Card",
+    "description": "Played face cards (JQK) have a 1 in 3 chance to give $1 when scoring.",
+    "related": "",
+    "source": "Common (1).pdf, p. 20"
+  },
+  {
+    "id": "joker-odd-todd",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Odd Todd",
+    "description": "Played cards with odd Rank give +31 Scores when scoring (A, 9, 7, 5, 3).",
+    "related": "",
+    "source": "Common (1).pdf, p. 21"
+  },
+  {
+    "id": "joker-even-steven",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Even Steven",
+    "description": "Played cards with even Rank give +4 Mult when scoring (10, 8, 6, 4, 2).",
+    "related": "",
+    "source": "Common (1).pdf, p. 22"
+  },
+  {
+    "id": "joker-gros-michel",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Gros Michel",
+    "description": "+15 Mult. 1 in 6 chance this card is destroyed at end of round.",
+    "related": "",
+    "source": "Common (1).pdf, p. 23"
+  },
+  {
+    "id": "joker-abstract-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Abstract Joker",
+    "description": "+3 Mult for each JOKER card (currently +0 Mult).",
+    "related": "",
+    "source": "Common (1).pdf, p. 24"
+  },
+  {
+    "id": "joker-scary-face",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Scary Face",
+    "description": "Played face cards (JQK) give +30 Scores when scoring.",
+    "related": "",
+    "source": "Common (1).pdf, p. 25"
+  },
+  {
+    "id": "joker-raised-fist",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Raised Fist",
+    "description": "Adds double the Rank of the lowest ranked card held in hand to Mult.",
+    "related": "",
+    "source": "Common (1).pdf, p. 26"
+  },
+  {
+    "id": "joker-misprint",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Misprint",
+    "description": "Random Mult in the range +0~23.",
+    "related": "",
+    "source": "Common (1).pdf, p. 27"
+  },
+  {
+    "id": "joker-mystic-summit",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Mystic Summit",
+    "description": "+15 Mult when 0 Discards remaining.",
+    "related": "",
+    "source": "Common (1).pdf, p. 28"
+  },
+  {
+    "id": "joker-banner",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Banner",
+    "description": "+30 Scores for each remaining discard.",
+    "related": "",
+    "source": "Common (1).pdf, p. 29"
+  },
+  {
+    "id": "joker-droll-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Droll Joker",
+    "description": "+15 Mult if played hand contains a Flush.",
+    "related": "",
+    "source": "Common (1).pdf, p. 30"
+  },
+  {
+    "id": "joker-half-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Half Joker",
+    "description": "+20 Mult if played hand contains 3 or fewer cards.",
+    "related": "",
+    "source": "Common (1).pdf, p. 31"
+  },
+  {
+    "id": "joker-credit-card",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Credit Card",
+    "description": "Go up to -$20 in debt.",
+    "related": "",
+    "source": "Common (1).pdf, p. 32"
+  },
+  {
+    "id": "joker-crazy-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Crazy Joker",
+    "description": "+18 Mult if played hand contains a Straight.",
+    "related": "",
+    "source": "Common (1).pdf, p. 33"
+  },
+  {
+    "id": "joker-mad-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Mad Joker",
+    "description": "+10 Mult if played hand contains a Two Pair.",
+    "related": "",
+    "source": "Common (1).pdf, p. 34"
+  },
+  {
+    "id": "joker-zany-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Zany Joker",
+    "description": "+12 Mult if played hand contains a Three of a Kind.",
+    "related": "",
+    "source": "Common (1).pdf, p. 35"
+  },
+  {
+    "id": "joker-jolly-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Jolly Joker",
+    "description": "+8 Mult if played hand contains a Pair.",
+    "related": "",
+    "source": "Common (1).pdf, p. 36"
+  },
+  {
+    "id": "joker-gluttonous-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Gluttonous Joker",
+    "description": "Played cards with Clubs or Spades Suit give +3 Mult when scoring.",
+    "related": "",
+    "source": "Common (1).pdf, p. 37"
+  },
+  {
+    "id": "joker-lusty-joker",
+    "type": "Joker",
+    "rarity": "Common",
+    "name": "Lusty Joker",
+    "description": "Played cards with Diamonds or Hearts Suit give +3 Mult when scoring.",
+    "related": "",
+    "source": "Common (1).pdf, p. 38"
+  },
+  {
+    "id": "joker-light-show",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Light Show",
+    "description": "In hand, each Suit grants X1.5 Mult.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 1-2 (duplicate)"
+  },
+  {
+    "id": "joker-magician",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Magician",
+    "description": "When dealing, prioritize dealing Rank that are not in your hand. Hand side +2.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 3"
+  },
+  {
+    "id": "joker-bloodstone",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Bloodstone",
+    "description": "Played cards with Diamonds or Hearts Suit have a 1/2 chance to give X1.5 Mult when scoring.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 4"
+  },
+  {
+    "id": "joker-bankrupt",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Bankrupt",
+    "description": "If money is less than 5, +200 Scores and +20 Mult.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 5"
+  },
+  {
+    "id": "joker-precision-bet",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Precision Bet",
+    "description": "+0 Mult. After clearing a round with a single hand, current Mult increases by 1 and the increment increases by +1. Otherwise, current Mult resets to zero.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 6"
+  },
+  {
+    "id": "joker-showhand",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Showhand",
+    "description": "X5 Mult, Play Times only 1 time.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 7"
+  },
+  {
+    "id": "joker-oops-all-6s",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Oops! All 6s",
+    "description": "Increases all numeric chances by +1 (e.g., 2/5 chance -> 5/5 chance).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 8"
+  },
+  {
+    "id": "joker-geometric-amplification",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Geometric Amplification",
+    "description": "+40 Mult, but hand side -2.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 9"
+  },
+  {
+    "id": "joker-star-wish",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Star Wish",
+    "description": "At the end of the round, give 3 random poker hands +2 levels.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 10"
+  },
+  {
+    "id": "joker-clay-miner",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Clay Miner",
+    "description": "For each Stone Card in the full deck, gain +4 Mult (currently +0 Mult).",
+    "related": "Stone Card: +50 Scores, no Rank or Suit.",
+    "source": "Umcommon (1).pdf, p. 11"
+  },
+  {
+    "id": "joker-magic-mask",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Magic Mask",
+    "description": "For 6 rounds, each discard gives this card +4 Mult. Continuing to discard after exceeding +60 Mult breaks it (currently 0 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 12"
+  },
+  {
+    "id": "joker-medal-of-honor",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Medal of Honor",
+    "description": "Each unused Discard at end of round gives this card +2 Mult (currently +0 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 13"
+  },
+  {
+    "id": "joker-sailor-moon",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Sailor Moon",
+    "description": "Whenever cards are dealt, exactly 1 card is face down, and the Rank of all face down cards is treated as A.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 14"
+  },
+  {
+    "id": "joker-two-pair",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Two Pair",
+    "description": "Four of a Kind can be made from any Two Pair.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 15"
+  },
+  {
+    "id": "joker-three-sword-style",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Three-Sword Style",
+    "description": "Any played poker hand counts as Three of a Kind. Poker hand level +3.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 16"
+  },
+  {
+    "id": "joker-transform",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Transform!",
+    "description": "Every deal includes exactly 1 face down card. On the first hand of each round, face down unenhanced scoring cards gain a random Foil, Holographic, or Polychrome edition.",
+    "related": "Foil: +50 Scores; Holographic: +10 Mult; Polychrome: X1.5 Mult.",
+    "source": "Umcommon (1).pdf, p. 17"
+  },
+  {
+    "id": "joker-bootstraps",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Bootstraps",
+    "description": "+2 Mult for every $5 you have (currently +0 Mult). Sell this JOKER to obtain The Betrayed Trail for a one-time spectacular effect.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 18"
+  },
+  {
+    "id": "joker-burnt-joker",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Burnt Joker",
+    "description": "Upgrade the level of the first discarded poker hand each round.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 19"
+  },
+  {
+    "id": "joker-astronomer",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Astronomer",
+    "description": "All Astrology Cards and Celestial Packs in the shop are free.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 20"
+  },
+  {
+    "id": "joker-cartomancer",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Cartomancer",
+    "description": "Create a Prop Card when Blind is selected.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 21"
+  },
+  {
+    "id": "joker-merry-andy",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Merry Andy",
+    "description": "+3 Discards, -1 hand side.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 22"
+  },
+  {
+    "id": "joker-onyx-agate",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Onyx Agate",
+    "description": "Played cards with Clubs or Spades Suit give a random Mult in the range X1~1.8 when scoring.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 23"
+  },
+  {
+    "id": "joker-hanging-chad",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Hanging Chad",
+    "description": "Retrigger first played card used in scoring 2 additional times.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 24"
+  },
+  {
+    "id": "joker-smeared-joker",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Smeared Joker",
+    "description": "Diamonds count as Hearts and the same Suit; Spades and Clubs count as the same Suit.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 25"
+  },
+  {
+    "id": "joker-certificate",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Certificate",
+    "description": "When round begins, add a random playing card with a random seal to your hand.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 26"
+  },
+  {
+    "id": "joker-troubadour",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Troubadour",
+    "description": "+2 hand side, -1 Play Times.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 27"
+  },
+  {
+    "id": "joker-sock-and-buskin",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Sock and Buskin",
+    "description": "Retrigger all face cards (JQK).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 28"
+  },
+  {
+    "id": "joker-acrobat",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Acrobat",
+    "description": "X3 Mult on final hand of round.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 29"
+  },
+  {
+    "id": "joker-seltzer",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Seltzer",
+    "description": "Retrigger all cards played for the next 10 hands.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 30"
+  },
+  {
+    "id": "joker-ramen",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Ramen",
+    "description": "X2 Mult; loses X0.01 Mult per card discarded.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 31"
+  },
+  {
+    "id": "joker-spare-trousers",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Spare Trousers",
+    "description": "This JOKER gains +2 Mult if played hand contains a Two Pair (currently +0 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 32"
+  },
+  {
+    "id": "joker-popcorn",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Popcorn",
+    "description": "+15 Mult. At the end of each round, gain +5 Mult. Self-destructs when Mult exceeds +40.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 33"
+  },
+  {
+    "id": "joker-flash-card",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Flash Card",
+    "description": "This JOKER gains +2 Mult per reroll in the shop (currently +0 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 34"
+  },
+  {
+    "id": "joker-trading-card",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Trading Card",
+    "description": "If the first discard of the round has only 1 card, destroy it and earn $3.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 35"
+  },
+  {
+    "id": "joker-baseball-card",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Baseball Card",
+    "description": "Uncommon JOKERs each give X1.5 Mult.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 36"
+  },
+  {
+    "id": "joker-stone-joker",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Stone Joker",
+    "description": "Gives +25 Scores for each Stone Card in your full deck (currently +0 Scores).",
+    "related": "Stone Card: +50 Scores, no Rank or Suit.",
+    "source": "Umcommon (1).pdf, p. 37"
+  },
+  {
+    "id": "joker-fortune-teller",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Fortune Teller",
+    "description": "Gains X0.1 Mult for each Prop Card used this run (currently X1.0 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 38"
+  },
+  {
+    "id": "joker-to-the-moon",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "To the Moon",
+    "description": "At the end of the round, earn an additional $1 in interest for every $5 you have, up to the interest cap.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 39"
+  },
+  {
+    "id": "joker-erosion",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Erosion",
+    "description": "+4 Mult for each card below 52 in your full deck (currently +0 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 40"
+  },
+  {
+    "id": "joker-turtle-bean",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Turtle Bean",
+    "description": "+5 hand side; reduces by 1 every round.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 41"
+  },
+  {
+    "id": "joker-gift-card",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Gift Card",
+    "description": "Add $1 of sell value to every JOKER and Consumable card at end of round.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 42"
+  },
+  {
+    "id": "joker-luchador",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Luchador",
+    "description": "Sell this card to disable the current Boss Blind.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 43"
+  },
+  {
+    "id": "joker-midas-mask",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Midas Mask",
+    "description": "All played face cards (JQK) become Gold cards when scoring.",
+    "related": "Gold Card: $3 if this card is held in hand at end of round.",
+    "source": "Umcommon (1).pdf, p. 44"
+  },
+  {
+    "id": "joker-vagabond",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Vagabond",
+    "description": "Create a Prop Card if hand is played with $4 or less.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 45"
+  },
+  {
+    "id": "joker-seance",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Seance",
+    "description": "If poker hand is a Straight Flush, create a random Ghost Card.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 46"
+  },
+  {
+    "id": "joker-card-sharp",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Card Sharp",
+    "description": "X2.5 Mult if played poker hand has already been played this round.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 47"
+  },
+  {
+    "id": "joker-constellation",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Constellation",
+    "description": "This JOKER gains X0.1 Mult every time an Astrology Card is used (currently X1 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 48"
+  },
+  {
+    "id": "joker-sixth-sense",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Sixth Sense",
+    "description": "If the first hand of the round is 1 single 6, destroy it and create a Ghost Card.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 49"
+  },
+  {
+    "id": "joker-burglar",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Burglar",
+    "description": "When Blind is selected, gain +3 Hands and lose all Discards.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 50"
+  },
+  {
+    "id": "joker-pareidolia",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Pareidolia",
+    "description": "All cards are considered face cards (JQK).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 51"
+  },
+  {
+    "id": "joker-hack",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Hack",
+    "description": "Retrigger each played 2, 3, 4, or 5.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 52"
+  },
+  {
+    "id": "joker-fibonacci",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Fibonacci",
+    "description": "Each played Ace, 2, 3, 5, or 8 gives +8 Mult when scoring.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 53"
+  },
+  {
+    "id": "joker-dusk",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Dusk",
+    "description": "Retrigger all played cards in final hand of round.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 54"
+  },
+  {
+    "id": "joker-loyalty-card",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Loyalty Card",
+    "description": "X4 Mult after 5 more hands played.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 55"
+  },
+  {
+    "id": "joker-marble-joker",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Marble Joker",
+    "description": "Adds one Stone card to Deck when Blind is selected.",
+    "related": "Stone Card: +50 Scores, no Rank or Suit.",
+    "source": "Umcommon (1).pdf, p. 56"
+  },
+  {
+    "id": "joker-ceremonial-dagger",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Ceremonial Dagger",
+    "description": "When Blind is selected, destroy JOKER to the right and permanently add double its sell value to this Mult (currently +0 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 57"
+  },
+  {
+    "id": "joker-mime",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Mime",
+    "description": "Retrigger all card held in hand abilities.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 58"
+  },
+  {
+    "id": "joker-four-fingers",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Four Fingers",
+    "description": "All Flushes and Straights can be made with 4 cards.",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 59"
+  },
+  {
+    "id": "joker-joker-stencil",
+    "type": "Joker",
+    "rarity": "Uncommon",
+    "name": "Joker Stencil",
+    "description": "Gains X1 Mult for each empty Joker slot (Joker Stencil counts as empty) (currently X1 Mult).",
+    "related": "",
+    "source": "Umcommon (1).pdf, p. 60"
+  },
+  {
+    "id": "joker-shattered-joker",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Shattered Joker",
+    "description": "Scoring Glass and Blood Moon cards give X2 Mult. Glass cards are twice as likely to break.",
+    "related": "Blood Moon Card: X5 Mult; self-destructs after being played. Glass Card: X2 Mult; 1/4 chance to self-destruct after being played.",
+    "source": "Rare (1).pdf, p. 1"
+  },
+  {
+    "id": "joker-trapeze-artist",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Trapeze Artist",
+    "description": "Playing a hand containing a Straight gives Mult X1.5, Play Times +1; resets after the round ends (currently X2 Mult).",
+    "related": "",
+    "source": "Rare (1).pdf, p. 2"
+  },
+  {
+    "id": "joker-ride-the-bus",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Ride the Bus",
+    "description": "Every time you buy a Joker, gain X1 Mult. After selling any Joker, Mult is halved (currently X1 Mult).",
+    "related": "",
+    "source": "Rare (1).pdf, p. 3"
+  },
+  {
+    "id": "joker-ouroboros",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Ouroboros",
+    "description": "When playing five cards, the last card is treated as the first card.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 4"
+  },
+  {
+    "id": "joker-continuous-strike",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Continuous Strike",
+    "description": "When Four of a Kind is played during the first round, this card gains X1 Mult (currently X1 Mult).",
+    "related": "",
+    "source": "Rare (1).pdf, p. 5"
+  },
+  {
+    "id": "joker-all-or-nothing",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "All or Nothing",
+    "description": "X2.5 Mult; doubles when Deck remaining card count equals 0.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 6"
+  },
+  {
+    "id": "joker-mirror",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Mirror",
+    "description": "Swap the poker hand’s base Scores and Mult. Scores and Mult gained from hand levels are added after the swap.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 7"
+  },
+  {
+    "id": "joker-pi",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Pi",
+    "description": "+3.14 Mult per scoring circle; X3.14 Mult for every 4 circles (circles: 6, 8, 9, 10, Q).",
+    "related": "",
+    "source": "Rare (1).pdf, p. 8"
+  },
+  {
+    "id": "joker-hat-trick",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Hat Trick",
+    "description": "Hand side is always 3. +3 Play Times and Discards, +777 Scores. +77 Mult if the played hand contains a Pair; X7 Mult when playing Three of a Kind.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 9"
+  },
+  {
+    "id": "joker-refrigerator",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Refrigerator",
+    "description": "Your Gros Michel, Cavendish, Popcorn, Ice Cream, Ramen, Turtle Bean, and Seltzer give +2 Mult and will not decay or self-destruct.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 10"
+  },
+  {
+    "id": "joker-driver-s-license",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Driver’s License",
+    "description": "X3 Mult if you have at least 9 Enhanced cards in your full deck (currently 0).",
+    "related": "",
+    "source": "Rare (1).pdf, p. 11"
+  },
+  {
+    "id": "joker-stuntman",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Stuntman",
+    "description": "X4 Mult, but hand side -3.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 12"
+  },
+  {
+    "id": "joker-the-tribe",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "The Tribe",
+    "description": "X2.5 Mult if played hand contains a Flush.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 13"
+  },
+  {
+    "id": "joker-the-order",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "The Order",
+    "description": "X3 Mult if played hand contains a Straight.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 14"
+  },
+  {
+    "id": "joker-the-family",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "The Family",
+    "description": "X4 Mult if played hand contains a Four of a Kind.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 15"
+  },
+  {
+    "id": "joker-the-trio",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "The Trio",
+    "description": "X3 Mult if played hand contains a Three of a Kind.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 16"
+  },
+  {
+    "id": "joker-the-duo",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "The Duo",
+    "description": "X2 Mult if played hand contains a Pair.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 17"
+  },
+  {
+    "id": "joker-campfire",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Campfire",
+    "description": "Gains X0.25 Mult per JOKER or consumable card sold. Resets when the Boss Blind is defeated (currently X1 Mult).",
+    "related": "",
+    "source": "Rare (1).pdf, p. 18"
+  },
+  {
+    "id": "joker-hologram",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "Hologram",
+    "description": "This JOKER gains X0.25 Mult every time a playing card is added to your Deck (currently X1 Mult).",
+    "related": "",
+    "source": "Rare (1).pdf, p. 19"
+  },
+  {
+    "id": "joker-dna",
+    "type": "Joker",
+    "rarity": "Rare",
+    "name": "DNA",
+    "description": "If the first hand of the round has only 1 card, add a permanent copy to Deck and draw it to hand.",
+    "related": "",
+    "source": "Rare (1).pdf, p. 20"
+  },
+  {
+    "id": "joker-beast-tamer",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Beast Tamer",
+    "description": "For every 5 max-level Beast Tamer Card in your full deck, all scoring Beast Tamer Card trigger 1 additional time (currently 0 times).",
+    "related": "Beast Tamer Card: X8 Mult (maximum level); resets to level 1 when played and scored.",
+    "source": "Legendary (1).pdf, p. 1"
+  },
+  {
+    "id": "joker-plasma-joker",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Plasma Joker",
+    "description": "After all selected cards in this hand are destroyed, the Scores and Mult values for this hand become their average, then multiply.",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 2"
+  },
+  {
+    "id": "joker-the-fireworker-s-finale",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "The Fireworker’s Finale",
+    "description": "Each card held in hand gives X1.5 Mult. Discard all of them after scoring.",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 3"
+  },
+  {
+    "id": "joker-lucky-captain",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Lucky Captain",
+    "description": "X1.5 Mult when a Lucky Card triggers. Each further Lucky Card activation adds +1 activation of the X1.5 Mult effect. Resets after the hand is played.",
+    "related": "Lucky Card: 1/5 chance for +20 Mult; 1/10 chance to earn +10 $.",
+    "source": "Legendary (1).pdf, p. 4"
+  },
+  {
+    "id": "joker-moon-black-cat",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Moon Black Cat",
+    "description": "Every deal includes exactly 2 face down cards. Face down cards give X2 Mult when scoring. Each copy of this JOKER doubles the Mult.",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 5"
+  },
+  {
+    "id": "joker-perkeo",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Perkeo",
+    "description": "Creates a Negative copy of 1 random consumable card in your possession at the end of the shop.",
+    "related": "Negative edition: adds 1 consumable slot.",
+    "source": "Legendary (1).pdf, p. 6"
+  },
+  {
+    "id": "joker-chicot",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Chicot",
+    "description": "Disables all Boss Blind effects. Starts with the Negative edition.",
+    "related": "Negative edition: adds 1 JOKER slot.",
+    "source": "Legendary (1).pdf, p. 7"
+  },
+  {
+    "id": "joker-yorick",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Yorick",
+    "description": "This JOKER gains X1 Mult for every 20[0] cards discarded. After 100[0] cards discarded, it gains +1 JOKER slot (currently X3 Mult).",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 8"
+  },
+  {
+    "id": "joker-shoot-the-moon",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Shoot the Moon",
+    "description": "Each Queen held in hand gives +1.5 Mult.",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 9"
+  },
+  {
+    "id": "joker-brainstorm",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Brainstorm",
+    "description": "Copies the ability of the leftmost JOKER. Incompatible.",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 10"
+  },
+  {
+    "id": "joker-invisible-joker",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Invisible Joker",
+    "description": "After 2 rounds, sell this card to randomly copy a JOKER card (cannot copy edition effects) (currently 0/2).",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 11"
+  },
+  {
+    "id": "joker-hit-the-road",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Hit the Road",
+    "description": "Scored Jacks give X1.5 Mult. Each Jack discarded this round increases this JOKER by X0.1 Mult. Resets at the end of the round (currently X2 Mult).",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 12"
+  },
+  {
+    "id": "joker-blueprint",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Blueprint",
+    "description": "Copies ability of JOKER to the right. Incompatible.",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 13"
+  },
+  {
+    "id": "joker-baron",
+    "type": "Joker",
+    "rarity": "Legendary",
+    "name": "Baron",
+    "description": "Played Kings give X2 Mult when scoring. Each scoring activation increases Mult by 0.01; resets after scoring.",
+    "related": "",
+    "source": "Legendary (1).pdf, p. 14"
+  },
+  {
+    "id": "prop-ancient-summoning",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Ancient Summoning",
+    "description": "Creates 1 random Joker.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 2"
+  },
+  {
+    "id": "prop-amplification-blessing",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Amplification Blessing",
+    "description": "Enhances up to 2 selected cards to Mult Cards. Also visible: Mult Card gives +4 Mult.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 3"
+  },
+  {
+    "id": "prop-celestial-gravity",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Celestial Gravity",
+    "description": "Creates up to 2 random Astrology Cards (must have room). This is a Prop Card by its grey token; no Astrology card section is included.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 4"
+  },
+  {
+    "id": "prop-cheers-plaque-and-confetti",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Cheers Plaque and Confetti",
+    "description": "Confetti converts 2 cards into Cheers Plaque. Cheers Plaque randomly grants one of: +50 Scores, +20 Mult, or X2 Mult.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 5"
+  },
+  {
+    "id": "prop-clubs-conversion",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Clubs Conversion",
+    "description": "Converts up to 3 selected cards to Clubs.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 6"
+  },
+  {
+    "id": "prop-death-festival",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Death Festival",
+    "description": "Destroys up to 2 selected cards.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 7"
+  },
+  {
+    "id": "prop-diamond-conversion",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Diamond Conversion",
+    "description": "Converts up to 3 selected cards to Diamonds.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 8"
+  },
+  {
+    "id": "prop-double-blessing",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Double Blessing",
+    "description": "Enhances up to 2 selected cards to Score Cards. Also visible: Score Card gives +30 extra Scores.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 9"
+  },
+  {
+    "id": "prop-echo-blessing",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Echo Blessing",
+    "description": "Creates the last Prop Card or Astrology Card used during this run; Echo Blessing is excluded.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 10"
+  },
+  {
+    "id": "prop-golden-deity",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Golden Deity",
+    "description": "Enhances up to 1 selected card into a Gold Card. Also visible: Gold Card gives $3 if held in hand at the end of the round.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 11"
+  },
+  {
+    "id": "prop-greedy-tentacles",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Greedy Tentacles",
+    "description": "Doubles money, maximum $20.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 12"
+  },
+  {
+    "id": "prop-harvest-bell",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Harvest Bell",
+    "description": "Gives the total sell value of all current Jokers, maximum $50.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 13"
+  },
+  {
+    "id": "prop-heart-conversion",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Heart Conversion",
+    "description": "Converts up to 3 selected cards to Hearts.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 14"
+  },
+  {
+    "id": "prop-iron-husk",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Iron Husk",
+    "description": "Enhances up to 1 selected card into a Steel Card. Also visible: Steel Card gives X1.5 Mult while it stays in hand.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 15"
+  },
+  {
+    "id": "prop-luck-talisman",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Luck Talisman",
+    "description": "Enhances up to 1 selected card into a Lucky Card. Also visible: Lucky Card has a 1/5 chance for +20 Mult and a 1/10 chance to earn $10.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 16"
+  },
+  {
+    "id": "prop-metamorphosis",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Metamorphosis",
+    "description": "Select 2 cards. Convert the left card completely into the right card, including its suit, rank, and enhancements.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 17"
+  },
+  {
+    "id": "prop-moon-phase-card",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Moon Phase Card",
+    "description": "Randomly transforms 1 playing card into a Full Moon, Waning Moon, or Blood Moon Card. The screenshot shows each resulting card effect.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 18"
+  },
+  {
+    "id": "prop-oracle-gravity",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Oracle Gravity",
+    "description": "Creates up to 2 random Prop Cards (must have room).",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 19"
+  },
+  {
+    "id": "prop-phantom-crown",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Phantom Crown",
+    "description": "Converts 1 card into a Shadow Card. Also visible: Shadow Card has a 1/2 chance to retrigger this card 2 times when scoring.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 20"
+  },
+  {
+    "id": "prop-prophet-s-eye",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Prophet's Eye",
+    "description": "Enhances up to 1 selected card into a Wild Card. Also visible: Wild Card can be used as any Suit.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 21"
+  },
+  {
+    "id": "prop-quantum-twins",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Quantum Twins",
+    "description": "Converts 2 cards into Quantum Cards. Also visible: a Quantum Card has a 1/5 chance to trigger +1 time when scored.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 22"
+  },
+  {
+    "id": "prop-sacred-codex",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Sacred Codex",
+    "description": "Converts 1 card into a Tump Card. The screenshot includes the Tump Card scoring condition and bonuses.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 23"
+  },
+  {
+    "id": "prop-shattered-mirror",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Shattered Mirror",
+    "description": "Enhances up to 1 selected card into a Glass Card. Also visible: Glass Card gives X2 Mult and has a 1/4 chance to self-destruct after being played.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 24"
+  },
+  {
+    "id": "prop-spades-conversion",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Spades Conversion",
+    "description": "Converts up to 3 selected cards to Spades.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 25"
+  },
+  {
+    "id": "prop-sprout-mark",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Sprout Mark",
+    "description": "Increases the rank of up to 2 selected cards by +1.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 26"
+  },
+  {
+    "id": "prop-star-wheel",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Star Wheel",
+    "description": "1 in 4 chance to add Foil, Holographic, or Polychrome edition to a random Joker. The screenshot shows +50 Scores, +10 Mult, and X1.5 Mult for those editions.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 27"
+  },
+  {
+    "id": "prop-stone-seal",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Stone Seal",
+    "description": "Enhances up to 1 selected card into a Stone Card. Also visible: Stone Card gives +50 Scores and has no rank.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 28"
+  },
+  {
+    "id": "prop-zebra",
+    "type": "Prop",
+    "rarity": "",
+    "name": "Zebra",
+    "description": "Turns 2 playing cards into Beast Tamer Cards. Also visible: Beast Tamer Card Lv1 gives X1.5 Mult and upgrades to Lv2 if held in hand at end of round; it resets to Lv1 when played and scored.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 29"
+  },
+  {
+    "id": "ghost-awakening-codex",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Awakening Codex",
+    "description": "Upgrades every poker hand by 1 level.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 30"
+  },
+  {
+    "id": "ghost-blue-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Blue Brand",
+    "description": "Adds a Blue Seal to 1 selected card. The screenshot also shows that Blue Seal creates the Astrology Card for the final played poker hand of the round if held in hand at round end (must have room).",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 31"
+  },
+  {
+    "id": "ghost-burning-embers",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Burning Embers",
+    "description": "Adds Polychrome to a random Joker and destroys all other Jokers.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 32"
+  },
+  {
+    "id": "ghost-court-ritual",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Court Ritual",
+    "description": "Destroys 1 random card in your hand and adds 3 random Enhanced face cards (JQK) to your hand.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 33"
+  },
+  {
+    "id": "ghost-dark-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Dark Brand",
+    "description": "Adds a Black Seal to 1 selected playing card. The screenshot also shows the Black Seal retrigger chance.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 34"
+  },
+  {
+    "id": "ghost-flame-altar",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Flame Altar",
+    "description": "Destroys 5 random cards in hand and gains $20.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 35"
+  },
+  {
+    "id": "ghost-flush-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Flush Brand",
+    "description": "Converts all cards in hand to a single random Suit.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 36"
+  },
+  {
+    "id": "ghost-gold-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Gold Brand",
+    "description": "Adds a Gold Seal to 1 selected card. The screenshot also shows the Gold Seal scoring effect.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 37"
+  },
+  {
+    "id": "ghost-grand-ritual",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Grand Ritual",
+    "description": "Destroys 1 random card in your hand and adds 2 random Enhanced Aces to your hand.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 38"
+  },
+  {
+    "id": "ghost-legendary-descent",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Legendary Descent",
+    "description": "Creates a Legendary Joker (must have room).",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 39"
+  },
+  {
+    "id": "ghost-mirror",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Mirror",
+    "description": "Creates 2 copies of 1 selected card.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 40"
+  },
+  {
+    "id": "ghost-negative-mark",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Negative Mark",
+    "description": "Adds Negative to 1 random Joker; -1 hand side.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 41"
+  },
+  {
+    "id": "ghost-offering-mark",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Offering Mark",
+    "description": "Destroys 1 random card in your hand and adds 4 random Enhanced numbered cards to your hand.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 42"
+  },
+  {
+    "id": "ghost-purple-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Purple Brand",
+    "description": "Adds a Purple Seal to 1 selected card. The screenshot also shows that Purple Seal creates a Prop Card when discarded (must have room).",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 43"
+  },
+  {
+    "id": "ghost-rank-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Rank Brand",
+    "description": "Converts all cards in hand to a single random Rank; -1 hand side.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 44"
+  },
+  {
+    "id": "ghost-red-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Red Brand",
+    "description": "Adds a Red Seal to 1 selected card. The screenshot also shows that Red Seal retriggers the card 1 time.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 45"
+  },
+  {
+    "id": "ghost-soul-mirror",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Soul Mirror",
+    "description": "Creates a copy of a random Joker and destroys all other Jokers.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 46"
+  },
+  {
+    "id": "ghost-spectrum-brand",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Spectrum Brand",
+    "description": "Adds one random Foil, Holographic, or Polychrome edition to 1 selected card.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 47"
+  },
+  {
+    "id": "ghost-ultimate-descent",
+    "type": "Ghost",
+    "rarity": "",
+    "name": "Ultimate Descent",
+    "description": "Creates a random Rare Joker and sets money to $0.",
+    "related": "",
+    "source": "JokerMTT_Ghost_and_Prop_Card_Catalog.pdf, p. 48"
+  }
+]
