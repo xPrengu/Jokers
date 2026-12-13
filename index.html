@@ -35,16 +35,15 @@
         </div>
         <div class="run-fields">
           <label class="field"><span>Round</span><input id="roundInput" type="number" min="1" step="1"></label>
-          <label class="field"><span>Blind</span><select id="blindInput"><option>Small</option><option>Big</option><option>Boss</option></select></label>
           <label class="field currency-field"><span>Coins / gold</span><span class="money-input"><b>$</b><input id="moneyInput" type="number" min="0" step="1" inputmode="numeric"></span></label>
-          <label class="field"><span>Goal</span><select id="goalInput"><option>E+ damage</option><option>Survive next blind</option><option>Build economy</option><option>Scale long term</option></select></label>
+          <label class="field"><span>Goal</span><select id="goalInput"><option>E+ damage</option><option>Survive next round</option><option>Build economy</option><option>Scale long term</option></select></label>
         </div>
       </section>
 
       <section class="owned-section panel">
         <div class="section-heading">
           <div><p class="eyebrow">YOUR CURRENT BUILD</p><h2>Acquired Jokers</h2></div>
-          <span class="section-note" id="slotNote">Five base slots · Negative editions add slots</span>
+          <div class="owned-options"><label class="field compact"><span>Joker layout</span><select id="ownedLayoutInput"><option value="row">Row</option><option value="grid">Grid</option><option value="scroll">Scrollable row</option></select></label><span class="section-note" id="slotNote">Jokers stay until sold or New Run</span></div>
         </div>
         <div id="ownedSlots" class="owned-slots" aria-live="polite"></div>
       </section>
@@ -52,7 +51,7 @@
       <div class="shop-layout">
         <section class="shop-panel panel">
           <div class="shop-heading">
-            <div><p class="eyebrow">ROUND <span id="shopRound">1</span> · <span id="shopBlind">SMALL BLIND</span></p><h2>Shop</h2></div>
+            <div><p class="eyebrow">ROUND <span id="shopRound">1</span> · ACTIVE RUN</p><h2>Shop</h2></div>
             <div class="reroll-control"><label class="field compact"><span>Reroll</span><span class="money-input"><b>$</b><input id="rerollCost" type="number" min="0" step="1" value="5"></span></label><button class="button button-quiet" id="rerollButton" type="button">↻ Reroll</button></div>
           </div>
 
@@ -68,7 +67,7 @@
 
           <div class="shop-subhead shop-subhead-spaced"><span>Booster packs</span><span class="line"></span><span class="muted">Set any offer count and pick count</span></div>
           <div id="packOffers" class="pack-offers"></div>
-          <div class="shop-footer"><span class="muted">Run data saves automatically in this browser.</span><button class="button button-primary" id="nextBlind" type="button">Next blind <span aria-hidden="true">››</span></button></div>
+          <div class="shop-footer"><span class="muted">Owned Jokers persist between rounds until sold or New Run.</span><button class="button button-primary" id="nextRound" type="button">Next round <span aria-hidden="true">››</span></button></div>
         </section>
 
         <aside class="advisor-panel panel" aria-label="Build guidance">
