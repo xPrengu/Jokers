@@ -147,7 +147,7 @@ function renderOwned() {
   $('#ownedLayoutInput').value = state.ownedLayout;
   $('#baseSlotsInput').value = state.baseSlots;
   const negativeSlots = state.owned.filter(slot => slot?.edition === 'Negative').length;
-  $('#slotNote').textContent = `${state.baseSlots} base + ${negativeSlots} Negative bonus${negativeSlots === 1 ? '' : 'es'} · ${state.owned.length} total`;
+  $('#slotNote').textContent = `${state.baseSlots} base + ${negativeSlots} Neg. = ${state.owned.length} slots`;
   $('#ownedSlots').innerHTML = state.owned.map((slot, index) => {
     const card = slot && cardById(slot.cardId);
     if (!card) return `<article class="owned-slot empty"><div class="slot-topline"><span>JOKER SLOT ${index + 1}</span><span>EMPTY</span></div><button class="empty-slot-button" type="button" data-open-owned="${index}"><span class="plus-mark">+</span><strong>Add a Joker</strong><small>Search the card library</small></button></article>`;
