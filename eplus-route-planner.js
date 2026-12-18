@@ -243,10 +243,10 @@ function handleBlindCardSelection(event){
     updateBlindSelectionCount();
   }
 }
-function blindStatsHtml(label,stats){
+function blindStatsHtml(label,stats,trials){
   if(!stats)return "";
   return '<article class="blind-stat-card"><strong>'+esc(label)+'</strong>'+
-    '<div class="blind-clear-rate">'+(stats.clearProbability*100).toFixed(1)+'%</div><small>Estimated Blind-clear chance · '+stats.clearedTrials+'/'+$("#blindTrials").value+' trials</small>'+
+    '<div class="blind-clear-rate">'+(stats.clearProbability*100).toFixed(1)+'%</div><small>Estimated Blind-clear chance · '+stats.clearedTrials+'/'+trials+' trials</small>'+
     '<div class="blind-stat-grid">'+
       '<span>Average total<strong>'+formatScore(stats.averageTotalScore)+'</strong></span>'+
       '<span>10th percentile<strong>'+formatScore(stats.p10TotalScore)+'</strong></span>'+
@@ -267,9 +267,9 @@ function renderBlindResult(result){
     const card=deckState.cards.find(item=>item.instanceId===id);
     return card?deckCardLabel(card):id;
   });
-  const cards=[blindStatsHtml("KEEP CURRENT HAND",result.keep)];
-  if(result.suggested)cards.push(blindStatsHtml(same?"SUGGESTED + YOUR SELECTED DISCARD":"MODEL-GUIDED DISCARD",result.suggested));
-  if(result.selected&&!same)cards.push(blindStatsHtml("YOUR SELECTED DISCARD",result.selected));
+  const cards=[blindStatsHtml("KEEP CURRENT HAND",result.keep,result.trials)];
+  if(result.suggested)cards.push(blindStatsHtml(same?"SUGGESTED + YOUR SELECTED DISCARD":"MODEL-GUIDED DISCARD",result.suggested,result.trials));
+  if(result.selected&&!same)cards.push(blindStatsHtml("YOUR SELECTED DISCARD",result.selected,result.trials));
   const bestStats=result.recommendation==="suggested-discard"?result.suggested:
     result.recommendation==="selected-discard"?result.selected:result.keep;
   const delta=(bestStats.clearProbability-result.keep.clearProbability)*100;
