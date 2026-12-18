@@ -2,6 +2,7 @@ import { evaluateHand } from "./scoring-engine.mjs";
 import { getDeckMetrics, normalizeDeckState } from "./deck-evolution.mjs";
 
 const MAX_TRIALS=500;
+const MAX_SCORE_EVALUATIONS=250000;
 const MAX_HANDS=10;
 const MAX_DISCARDS=5;
 
@@ -12,7 +13,8 @@ export function simulateBlindSurvival(input={}){
   const warnings=[
     "This is a Monte Carlo estimate, not a guarantee. Results depend on the current deck snapshot and entered run state.",
     "The simulator greedily plays the highest-scoring supported hand, keeps unplayed cards, and refills from the remaining deck.",
-    "Only the selected first-hand discard is modeled. Discard-triggered Joker effects, later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated."
+    "Only the selected first-hand discard is modeled. Discard-triggered Joker effects, later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated.",
+    "Random card/Joker outcomes are sampled with seeded rolls, not analytically averaged. The greedy policy may therefore differ from an optimal human decision."
   ];
   if(!metrics.complete)blockers.push("Confirm a complete Deck Evolution snapshot before running blind survival.");
   const ids=Array.isArray(input.currentHandIds)?input.currentHandIds.map(String):[];
@@ -30,7 +32,7 @@ export function simulateBlindSurvival(input={}){
   const discardLimit=clampInt(input.discardsRemaining,0,MAX_DISCARDS,3);
   if(discardIds.length>discardLimit)blockers.push("Selected discards exceed the remaining discard count.");
   const handsRemaining=clampInt(input.handsRemaining,1,MAX_HANDS,4);
-  const trials=clampInt(input.trials,25,MAX_TRIALS,250);
+  const requestedTrials=clampInt(input.trials,25,MAX_TRIALS,250);
   const target=Number(input.blindTarget);
   if(!Number.isFinite(target)||target<=0)blockers.push("Enter a valid next-Blind score requirement greater than zero.");
   const jokers=Array.isArray(input.jokers)?input.jokers:[];
@@ -40,7 +42,14 @@ export function simulateBlindSurvival(input={}){
 
   const drawPool=state.cards.filter(card=>!unique.includes(card.instanceId));
   if(drawPool.length===0)blockers.push("No cards remain in the draw pile after accounting for the current hand.");
+  const maxPlay=jokers.some(slot=>slot?.cardId==="joker-hat-trick")?3:5;
+  const candidateCount=chooseCount(handSize,Math.min(handSize,maxPlay));
+  const batches=discardIds.length?2:1;
+  const maxSafeTrials=Math.floor(MAX_SCORE_EVALUATIONS/(handsRemaining*candidateCount*batches));
+  if(maxSafeTrials<25)blockers.push("This hand-size / hands-remaining combination exceeds the mobile simulation work limit. Reduce hands remaining or use a smaller current hand.");
   if(blockers.length)return blocked(blockers,warnings);
+  const trials=Math.min(requestedTrials,maxSafeTrials);
+  if(trials<requestedTrials)warnings.push("Trial count was reduced from "+requestedTrials+" to "+trials+" to keep the simulation within the mobile performance budget.");
   const baseSeed=Number.isFinite(Number(input.seed))?Math.floor(Number(input.seed)):1;
   const common={
     jokers,catalog,
@@ -168,6 +177,12 @@ function bestPlay(hand,input,seed){
   return best||{complete:false,blockers:[...new Set(blockers)].slice(0,12)};
 }
 
+function chooseCount(n,k){
+  if(k<0||k>n)return 0;
+  let value=1;
+  for(let index=1;index<=Math.min(k,n-k);index++)value=value*(n-index+1)/index;
+  return Math.round(value);
+}
 function combinations(items,size){
   const result=[];
   const walk=(start,chosen)=>{
