@@ -147,7 +147,6 @@ export function forecastJokerStates(currentStates={},forecastInput={},stage="1-1
   const added=n(scenarioContext.cardsAddedToDeck)+i(forecast.cardsAdded);
   const destroyed=n(scenarioContext.cardsDestroyedTotal)+i(forecast.cardsDestroyed);
   const stone=n(scenarioContext.stoneCardsInDeck)+i(forecast.stoneCardsAdded);
-  const projectedStates=forecastJokerStates(states,forecast,runState.stage||"1-1",context);
   const single=i(forecast.singleHandClears);
   if(single>0)write("joker-precision-bet","currentMult",read("joker-precision-bet","currentMult",0)+(single*(single+1))/2);
   if(i(forecast.discards)>0)write("joker-magic-mask","currentMult",read("joker-magic-mask","currentMult",0)+4*i(forecast.discards));
@@ -177,11 +176,12 @@ export function projectScaling(lineup,catalog,context,forecastInput={},runState=
     details.push({id,name:byId.get(id)?.name||id,key,current,projected:round4(projected),unit,explanation,broken});
     if(broken)brokenIds.push(id);
   };
+  const projectedStates=forecastJokerStates(states,forecast,runState.stage||"1-1",context);
   const single=i(forecast.singleHandClears);
   add("joker-precision-bet","currentMult",read("joker-precision-bet","currentMult",0),
     read("joker-precision-bet","currentMult",0)+(single*(single+1))/2,"Mult",
     "Each successful single-hand round clear increases the next Mult increment by one.");
-  const maskDiscards=Math.min(i(forecast.discards),i(forecast.magicMaskRoundsLeft,6));
+  const maskDiscards=i(forecast.discards);
   const maskCurrent=read("joker-magic-mask","currentMult",0),maskProjected=maskCurrent+4*maskDiscards;
   add("joker-magic-mask","currentMult",maskCurrent,maskProjected,"Mult",
     "Adds +4 Mult per discard during the remaining Magic Mask lifetime.",maskProjected>60);
