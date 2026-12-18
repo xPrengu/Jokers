@@ -6,7 +6,9 @@ on:
     paths:
       - "build-lab-engine.mjs"
       - "build-lab.js"
+      - "scoring-engine.mjs"
       - "tests/build-lab-engine.test.mjs"
+      - "tests/scoring-engine.test.mjs"
       - ".github/workflows/build-lab-tests.yml"
   pull_request:
     branches: [main]
@@ -27,6 +29,7 @@ jobs:
       - name: Check JavaScript module syntax
         run: |
           node --check build-lab-engine.mjs
+          node --check scoring-engine.mjs
           node --input-type=module --check < build-lab.js
       - name: Run Build Laboratory tests
-        run: node --test tests/build-lab-engine.test.mjs
+        run: node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs
