@@ -276,6 +276,7 @@ function renderBlindResult(result){
 }
 function runBlindSimulation(){
   try{
+    settings=captureInputs();
     const ids=[...currentHandSelection];
     const discardIds=[...discardSelection];
     const jokerSlots=(runState?.owned||[]).filter(Boolean).map(slot=>({
@@ -285,7 +286,16 @@ function runBlindSimulation(){
       ...(scenario?.context||{}),
       roundNumber:stageOrdinal(runState?.stage||"1-1"),
       money:Number(runState?.money??scenario?.context?.money??0),
-      handLevels:{...(scenario?.context?.handLevels||{}),...(deckState?.handLevels||{})}
+      deckSize:settings.fullDeckSize,
+      stoneCardsInDeck:settings.stoneCardsInDeck,
+      enhancedCardsInDeck:settings.enhancedCardsInDeck,
+      cardsAddedToDeck:settings.cardsAddedCurrent,
+      cardsDestroyedTotal:settings.cardsDestroyedCurrent,
+      cardsDiscardedTotal:settings.cardsDiscardedCurrent,
+      propsUsed:settings.propsUsedCurrent,
+      astrologyUses:settings.astrologyUsesCurrent,
+      jokerStates:{...(scenario?.context?.jokerStates||{}),...(settings.jokerStates||{})},
+      handLevels:{...(scenario?.context?.handLevels||{}),...(settings.handLevels||{})}
     };
     const result=simulateBlindSurvival({
       deckState,currentHandIds:ids,discardIds,jokers:jokerSlots,catalog,context,
