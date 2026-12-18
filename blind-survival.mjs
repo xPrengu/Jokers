@@ -105,7 +105,7 @@ export function simulateBlindSurvival(input={}){
   const trials=Math.min(requestedTrials,maxSafeTrials);
   if(trials<requestedTrials)warnings.push("Trial count was reduced from "+requestedTrials+" to "+trials+" to keep the multi-hand search within the mobile performance budget.");
 
-  const runArgs={currentHand,handSize,drawPool,common,target,handsRemaining,trials,seed:baseSeed,maxPlay,config};
+  const runArgs={currentHand,handSize,drawPool,common,target,handsRemaining,discardsRemaining:discardLimit,trials,seed:baseSeed,maxPlay,config};
   const keep=runBatch({...runArgs,policy:"no-discard",manualDiscardIds:[]});
   const suggested=runBatch({...runArgs,policy:"adaptive",manualDiscardIds:[]});
   const selected=hasManual
@@ -167,7 +167,7 @@ function makeDecisionConfig(handSize,maxPlay,discardLimit){
   };
 }
 
-function runBatch({currentHand,handSize,drawPool,common,target,handsRemaining,trials,seed,maxPlay,config,policy,manualDiscardIds}){
+function runBatch({currentHand,handSize,drawPool,common,target,handsRemaining,discardsRemaining,trials,seed,maxPlay,config,policy,manualDiscardIds}){
   const totals=[];
   const handScores=Array.from({length:handsRemaining},()=>[]);
   const handTypes={};
@@ -195,13 +195,13 @@ function runBatch({currentHand,handSize,drawPool,common,target,handsRemaining,tr
       }
 
       let optionsResult=null;
-      while(policy!=="no-discard"&&discardsUsed<MAX_DISCARDS&&
-        discardActions<MAX_DISCARDS&&turnDiscardActions<config.discardActionsPerHand){
+      while(policy!=="no-discard"&&discardsUsed<discardsRemaining&&
+        discardActions<discardsRemaining&&turnDiscardActions<config.discardActionsPerHand){
         optionsResult=rankPlayOptions(hand,input,seed+trial*104729+turn*15485863+turnDiscardActions*8191,"all");
         if(!optionsResult.complete){valid=false;blockers.push(...optionsResult.blockers);break;}
         const decision=chooseDiscardAction({
           hand,state:simState,options:optionsResult.options,input,handSize,maxPlay,
-          discardsLeft:Math.min(MAX_DISCARDS-discardsUsed,MAX_DISCARDS-discardActions),
+          discardsLeft:Math.max(0,Math.min(discardsRemaining-discardsUsed,discardsRemaining-discardActions)),
           handsLeft:handsRemaining-turn,seed:seed+trial*104729+turn*15485863+turnDiscardActions*65537,
           config
         });
@@ -260,7 +260,7 @@ function runBatch({currentHand,handSize,drawPool,common,target,handsRemaining,tr
     averageDiscardActions:totalDiscardActions/trials,
     averageHandsPlayed:totalHandsPlayed/trials,
     averageCardsPlayedPerHand:totalHandsPlayed?totalCardsPlayed/totalHandsPlayed:0,
-    averageDiscardsRemaining:(trials*MAX_DISCARDS-totalDiscards)/trials,
+    averageDiscardsRemaining:(trials*discardsRemaining-totalDiscards)/trials,
     sampleTotals:totals.slice(0,Math.min(30,totals.length))
   };
 }
