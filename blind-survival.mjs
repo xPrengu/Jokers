@@ -86,7 +86,7 @@ export function simulateBlindSurvival(input={}){
   const suggestedRanks=preview.ranks||[];
   const suggestionReason=preview.reason;
   const suggestionMatchesManual=setsEqual(suggestion,discardIds);
-  const hasManual=discardIds.length>0&&!suggestionMatchesManual;
+  const hasManual=discardIds.length>0;
 
   const playCount=allPlayCount(handSize,maxPlay);
   const maxPlayCount=chooseCount(handSize,Math.min(handSize,maxPlay));
@@ -110,7 +110,7 @@ export function simulateBlindSurvival(input={}){
   const suggested=runBatch({...runArgs,policy:"adaptive",manualDiscardIds:[]});
   const selected=hasManual
     ?runBatch({...runArgs,policy:"manual",manualDiscardIds:discardIds})
-    :suggestionMatchesManual&&discardIds.length?suggested:null;
+    :null;
   if(!keep.complete||!suggested.complete||selected&&!selected.complete){
     return blocked([...new Set([...(keep.blockers||[]),...(suggested.blockers||[]),...(selected?.blockers||[])])],warnings);
   }
