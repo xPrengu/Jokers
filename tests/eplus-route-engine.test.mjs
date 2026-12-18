@@ -183,7 +183,7 @@ test("a complete deck snapshot blocks damage when the saved hand contains a dest
  assert.equal(result.deckSync.complete,true);
  assert.equal(result.deckSync.missing.length,1);
  assert.equal(result.currentScore,null);
- assert.ok(result.warnings.some(text=>text.includes("missing from the complete deck snapshot")));
+ assert.ok(result.warnings.some(text=>text.includes("cannot be reconciled with the complete deck snapshot")));
 });
 
 test("unsupported custom seal on a played deck card blocks an exact score claim",()=>{
