@@ -1,6 +1,6 @@
-# JokerMTT Builder
+# JokerMTT Strategy Lab
 
-A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pages and uses only HTML, CSS, JavaScript, and a JSON card catalog.
+A zero-cost, static JokerMTT strategy companion. It includes the existing tournament run tracker and a separate responsive Build Laboratory, using HTML, CSS, JavaScript, and a version-controlled JSON card catalog.
 
 ## Features
 
@@ -16,6 +16,8 @@ A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pa
 - Rank entered Prop/Ghost/Joker pack choices for the configured pick count, including multi-pick packs. For targeted Prop cards, show suggested exact rank/suit targets from tracked key cards, Joker synergies, hand focus, and deck notes.
 - Show role coverage, long-term scaling value, costs, selling alternatives, and the effect text behind each recommendation.
 - Keep the full build notes in a slide-out side panel that can be opened or dismissed without taking space from the shop; the compact next-move recommendation stays visible while you work.
+- Open **Build Laboratory** from the main navigation to assemble a separate Joker lineup, edit editions and order, search the active Joker/Prop/Ghost catalog, configure hand focus and deck targets, plan consumables, and save/import/export build drafts locally.
+- Build Laboratory intentionally does not display damage estimates yet. The catalog effect descriptions have to be converted into verified executable rules and validated scoring traces before simulation is enabled.
 
 The catalog includes source PDF/page references for visual confirmation. The latest 77-page Joker reference is New.pdf. The 75 current Joker entries are marked active; older entries absent from that reference are retained as retired history and excluded from current pickers. Astrology cards are not cataloged as selectable cards; Prop/Ghost effect descriptions may mention creating one.
 
@@ -27,6 +29,16 @@ The catalog includes source PDF/page references for visual confirmation. The lat
 4. After GitHub Pages finishes its first deployment, open the URL shown on that settings page.
 
 The site requests `data/cards.json`, so view it through GitHub Pages or a local web server rather than opening `index.html` directly as a `file://` URL.
+
+## Build Laboratory tests
+
+Run the pure build-state tests with Node.js 20 or later:
+
+```sh
+node --test tests/build-lab-engine.test.mjs
+```
+
+GitHub Actions also checks the JavaScript module syntax and runs these tests on changes to the Build Laboratory.
 
 ## Strategy notes
 
