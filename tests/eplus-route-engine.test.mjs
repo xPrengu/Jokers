@@ -17,7 +17,9 @@ const catalog=[
  {id:"joker-hologram",name:"Hologram",type:"Joker",rarity:"Rare",description:"Gains X0.25 Mult every time a playing card is added to your deck.",status:"active"},
  {id:"joker-killer-rare",name:"Killer",type:"Joker",rarity:"Rare",description:"For each card destroyed, gain X0.25 Mult.",status:"active"},
  {id:"joker-diamond-joker",name:"Diamond Joker",type:"Joker",rarity:"Rare",description:"For each Stone Card in your full deck, gain X0.5 Mult.",status:"active"},
- {id:"prop-one",name:"Lucky Talisman",type:"Prop",description:"Enhances a card to a Lucky Card.",status:"active"}
+ {id:"prop-one",name:"Lucky Talisman",type:"Prop",description:"Enhances a card to a Lucky Card.",status:"active"},
+ {id:"ghost-burning-embers",name:"Burning Embers",type:"Ghost",description:"Adds Polychrome to a random Joker and destroys all other Jokers.",status:"active"},
+ {id:"ghost-ultimate-descent",name:"Ultimate Descent",type:"Ghost",description:"Creates a random Rare Joker and sets money to $0.",status:"active"}
 ];
 const hand={
  playedCards:[
@@ -143,6 +145,18 @@ test("sealed packs are marked unknown while opened packs can rank recorded conte
  assert.equal(result.unknownPacks.length,1);
  assert.equal(result.packs.length,1);
  assert.equal(result.packs[0].picks[0].name,"Lucky Talisman");
+});
+test("available Prop and Ghost inventory is ranked with destructive and cash risks",()=>{
+ const run=makeRun({inventory:[
+  {cardId:"prop-one",name:"Lucky Talisman",type:"Prop",description:"Enhances a card to a Lucky Card.",spent:false},
+  {cardId:"ghost-burning-embers",name:"Burning Embers",type:"Ghost",description:"Adds Polychrome to a random Joker and destroys all other Jokers.",spent:false},
+  {cardId:"ghost-ultimate-descent",name:"Ultimate Descent",type:"Ghost",description:"Creates a random Rare Joker and sets money to $0.",spent:false},
+  {cardId:"prop-one",name:"Lucky Talisman",type:"Prop",description:"Enhances a card to a Lucky Card.",spent:true}
+ ]});
+ const result=buildEPlusRoutePlan({runState:run,catalog,scenario:hand});
+ assert.equal(result.inventoryAdvice.length,3);
+ assert.equal(result.inventoryAdvice.find(item=>item.id==="ghost-burning-embers").risk,"Critical: destroys other Jokers");
+ assert.equal(result.inventoryAdvice.find(item=>item.id==="ghost-ultimate-descent").risk,"High: empties cash");
 });
 test("missing scoring scenario blocks score claims but still creates strategic routes",()=>{
  const result=buildEPlusRoutePlan({runState:makeRun(),catalog,scenario:null});
