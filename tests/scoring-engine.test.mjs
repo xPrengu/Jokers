@@ -130,6 +130,71 @@ test("Hat Trick blocks an impossible hand with more than three cards",()=>{
  assert.equal(result.score,null);
  assert.ok(result.blockers.some(message=>message.includes("hand size to 3")));
 });
+test("Three-Sword Style overrides the hand type and adds three hand levels",()=>{
+ const result=simulate([card("K"),card("K","Spades")],[joker("joker-three-sword-style")]);
+ assert.equal(result.complete,true);
+ assert.equal(result.hand.nativeType,"Pair");
+ assert.equal(result.hand.type,"Three of a Kind");
+ assert.equal(result.hand.level,4);
+ assert.equal(result.chips,110);
+ assert.equal(result.mult,9);
+ assert.ok(result.warnings.some(message=>message.includes("Three-Sword Style")));
+});
+
+test("Ouroboros treats the final played card as first in the scoring order",()=>{
+ const hand=[
+   card("A","Hearts",{instanceId:"a"}),card("K","Hearts",{instanceId:"k"}),
+   card("9","Hearts",{instanceId:"9"}),card("5","Hearts",{instanceId:"5"}),
+   card("2","Hearts",{instanceId:"2"})
+ ];
+ const result=simulate(hand,[joker("joker-ouroboros")]);
+ assert.equal(result.hand.type,"Flush");
+ assert.equal(result.hand.scoringCardIds[0],"2");
+ assert.ok(result.warnings.some(message=>message.includes("Ouroboros")));
+});
+
+test("Tump Card grants its bonuses when no other enhanced type is present",()=>{
+ const result=simulate([
+   card("K","Hearts",{enhancement:"Tump",instanceId:"tump"}),
+   card("K","Spades",{instanceId:"base"})
+ ]);
+ assert.equal(result.complete,true);
+ assert.equal(result.chips,80);
+ assert.equal(result.mult,44);
+ assert.equal(result.score,3520);
+});
+
+test("Tump Card bonus is disabled by another enhanced card type",()=>{
+ const result=simulate([
+   card("K","Hearts",{enhancement:"Tump",instanceId:"tump"}),
+   card("K","Spades",{enhancement:"Mult",instanceId:"mult"})
+ ]);
+ assert.equal(result.complete,true);
+ assert.equal(result.chips,30);
+ assert.equal(result.mult,6);
+ assert.ok(result.trace.some(item=>item.detail.includes("Tump bonus inactive")));
+});
+
+test("Gold Seal pays three gold on its first scoring trigger and one on retriggers",()=>{
+ const result=simulate([
+   card("K","Hearts",{seal:"Gold",instanceId:"gold"}),
+   card("K","Spades",{instanceId:"king"})
+ ],[joker("joker-pareidolia"),joker("joker-sock-and-buskin")]);
+ assert.equal(result.complete,true);
+ assert.equal(result.moneyEarned,4);
+});
+
+test("Black Seal can add up to three chained retriggers",()=>{
+ const result=evaluateHand({
+   playedCards:[card("K","Hearts",{seal:"Black",instanceId:"black"}),card("K","Spades",{instanceId:"king"})],
+   heldCards:[],jokers:[],catalog,context:{},rng:()=>0
+ });
+ const blackTriggers=result.trace.filter(item=>item.event.startsWith("K of Hearts trigger"));
+ assert.equal(result.complete,true);
+ assert.equal(blackTriggers.length,4);
+ assert.equal(result.randomOutcomes.length,3);
+ assert.ok(result.randomOutcomes.every(item=>item.success));
+});
 test("card enhancements and editions are applied in scoring order",()=>{
  const hand=[card("K","Hearts",{enhancement:"Score",edition:"Foil"}),card("K","Spades",{enhancement:"Mult",edition:"Holographic"})];
  const result=simulate(hand,[]);
