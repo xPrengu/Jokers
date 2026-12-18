@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
  createEmptyDeckState,createStandardDeckState,normalizeDeckState,getDeckMetrics,
- addDeckCard,removeDeckCard,previewConsumable,importDeckSnapshot,exportDeckSnapshot,
- getDeterministicConsumableRule
+ addDeckCard,updateDeckCard,markDeckSnapshotComplete,removeDeckCard,previewConsumable,
+ importDeckSnapshot,exportDeckSnapshot,getDeterministicConsumableRule,reconcileScenarioWithDeck
 } from "../deck-evolution.mjs";
 
 const base=(overrides={})=>({
@@ -42,7 +42,7 @@ test("manual add and remove update modeled deck counters",()=>{
  assert.equal(deck.stats.cardsAddedTotal,1);
  deck=removeDeckCard(deck,deck.cards[0].instanceId);
  assert.equal(deck.cards.length,0);
- assert.equal(deck.stats.cardsDestroyedTotal,1);
+ assert.equal(deck.stats.cardsDestroyedTotal,0);
 });
 test("Double Blessing, Amplification Blessing and Beast Tamer apply exact enhancements",()=>{
  let deck=stateWithCards([
@@ -149,6 +149,71 @@ test("duplicate or blank instance IDs are rejected on import",()=>{
  assert.throws(()=>normalizeDeckState({
   initialized:true,cards:[card("dup","A","Spades"),card("dup","K","Hearts")]
  }),/unique/);
+});
+
+test("Stone cards can be added manually without a rank or suit",()=>{
+ const deck=addDeckCard(createEmptyDeckState(),{enhancement:"Stone"});
+ assert.equal(deck.cards[0].rank,null);
+ assert.equal(deck.cards[0].suit,null);
+ assert.equal(getDeckMetrics(deck).trackedStoneCards,1);
+ assert.equal(getDeckMetrics(deck).complete,false);
+});
+test("confirming a complete manually built deck starts current event counters at zero",()=>{
+ let deck=createEmptyDeckState();
+ deck=addDeckCard(deck,{rank:"A",suit:"Spades"});
+ deck=addDeckCard(deck,{rank:"K",suit:"Hearts"});
+ deck=markDeckSnapshotComplete(deck);
+ assert.equal(getDeckMetrics(deck).complete,true);
+ assert.equal(getDeckMetrics(deck).fullDeckSize,2);
+ assert.equal(getDeckMetrics(deck).cardsAddedCurrent,0);
+});
+test("card corrections do not count as added or destroyed in-game events",()=>{
+ let deck=createStandardDeckState();
+ const id=deck.cards[0].instanceId;
+ deck=updateDeckCard(deck,id,{enhancement:"Glass",edition:"Foil",seal:"Red"});
+ assert.equal(deck.cards[0].enhancement,"Glass");
+ assert.equal(deck.cards[0].edition,"Foil");
+ assert.equal(deck.stats.cardsAddedTotal,0);
+ assert.equal(deck.stats.cardsDestroyedTotal,0);
+});
+test("deck snapshot reconciliation updates a saved hand to evolved rank, suit and enhancement",()=>{
+ let deck=createStandardDeckState();
+ deck=previewConsumable("prop-double-blessing",["base-hearts-K"],deck).deckState;
+ const scenario={
+  playedCards:[{instanceId:"hand-kh",rank:"K",suit:"Hearts",enhancement:"Base",edition:"Base",seal:"None"}],
+  heldCards:[],context:{handLevel:1}
+ };
+ const synced=reconcileScenarioWithDeck(scenario,deck);
+ assert.equal(synced.complete,true);
+ assert.equal(synced.matched,1);
+ assert.equal(synced.missing.length,0);
+ assert.equal(synced.scenario.playedCards[0].enhancement,"Score");
+});
+test("complete deck reconciliation identifies a hand card that was destroyed",()=>{
+ let deck=createStandardDeckState();
+ deck=previewConsumable("prop-death-festival",["base-hearts-K"],deck).deckState;
+ const scenario={
+  playedCards:[{instanceId:"hand-kh",rank:"K",suit:"Hearts",enhancement:"Base"}],
+  heldCards:[],context:{}
+ };
+ const synced=reconcileScenarioWithDeck(scenario,deck);
+ assert.equal(synced.complete,true);
+ assert.equal(synced.missing.length,1);
+});
+test("Awakening Codex increments from existing hand levels instead of resetting them",()=>{
+ const result=previewConsumable("ghost-awakening-codex",[],createEmptyDeckState(),{
+  handLevels:{"Pair":4,"Flush":7}
+ });
+ assert.equal(result.deckState.handLevels.Pair,5);
+ assert.equal(result.deckState.handLevels.Flush,8);
+ assert.equal(result.deckState.handLevels["High Card"],2);
+ assert.equal(result.deckState.initialized,false);
+});
+test("Blue and Purple seals are counted as unmodeled downstream triggers",()=>{
+ let deck=createStandardDeckState();
+ deck=previewConsumable("ghost-blue-brand",["base-spades-A"],deck).deckState;
+ deck=previewConsumable("ghost-purple-brand",["base-hearts-A"],deck).deckState;
+ assert.equal(getDeckMetrics(deck).unmodeledSeals,2);
 });
 test("deck snapshot export and import preserve card state and history",()=>{
  const initial=previewConsumable(
