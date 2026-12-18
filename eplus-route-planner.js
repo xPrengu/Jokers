@@ -286,7 +286,7 @@ function renderBlindResult(result){
     '<div class="blind-result-grid">'+cards.join("")+'</div>'+
     '<div class="blind-recommendation"><strong>Discard advisor</strong><p>'+esc(suggestionText)+esc(result.suggestionReason)+' '+esc(decision)+' was the strongest tested option. Difference from keeping: '+(delta>=0?"+":"")+delta.toFixed(1)+' percentage points. '+esc(result.recommendationReason)+'</p></div>'+
     '<div class="blind-warnings">'+result.warnings.map(item=>'<p>'+esc(item)+'</p>').join("")+'</div>'+
-    ($("#bossRestrictionNote").value.trim()?'<p class="blind-boss-warning">Boss restriction entered for reference only: '+esc($("#bossRestrictionNote").value.trim())+'. It was not applied to the scoring calculations.</p>':"");
+    "";
 }
 function runBlindSimulation(){
   try{
