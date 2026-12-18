@@ -227,6 +227,16 @@ function bindEvents(){
       window.location.href="./strategy-brain.html";
     }catch(error){toast(error.message);}
   });
+  $("#sendToRoute").addEventListener("click",()=>{
+    try{
+      const playedCards=readCardRows($("#playedCards"));
+      const heldCards=readCardRows($("#heldCards"));
+      if(!playedCards.length)return toast("Add at least one played card first.");
+      const scenario={playedCards,heldCards,context:readContext(),createdAt:new Date().toISOString()};
+      localStorage.setItem(SCENARIO_KEY,JSON.stringify(scenario));
+      window.location.href="./eplus-route-planner.html";
+    }catch(error){toast(error.message);}
+  });
   $("#resetScenario").addEventListener("click",resetScenario);
 }
 async function initialize(){

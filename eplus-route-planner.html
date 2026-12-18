@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c10">
+  <meta name="description" content="Plan a JokerMTT E+ route using your actual run, visible shop options, score requirements and scaling forecasts.">
+  <title>E+ Route Planner — JokerMTT Strategy Lab</title>
+  <link rel="stylesheet" href="./eplus-route-planner.css?v=1">
+  <script type="module" src="./eplus-route-planner.js?v=1"></script>
+</head>
+<body>
+  <div class="route-shell">
+    <aside class="route-sidebar">
+      <a class="route-brand" href="./index.html"><span class="brand-mark">J</span><span><strong>JOKERMTT</strong><small>STRATEGY LAB</small></span></a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <a href="./index.html"><span>◈</span> Overview</a>
+        <a href="./build-lab.html"><span>▦</span> Build Laboratory</a>
+        <a href="./scoring-simulator.html"><span>⌁</span> Scoring Simulator</a>
+        <a href="./strategy-brain.html"><span>✣</span> Strategy Brain</a>
+        <a class="active" href="./eplus-route-planner.html" aria-current="page"><span>⌖</span> E+ Route Planner</a>
+      </nav>
+      <div class="sidebar-status"><span class="eyebrow">RUN DATA</span><strong><i></i> Live local run</strong><p>Reads your existing run tracker. It never buys, sells, rerolls or advances for you.</p></div>
+    </aside>
+
+    <main class="route-main">
+      <header class="route-header">
+        <div>
+          <p class="eyebrow">WORKSPACE / FULL-RUN OPTIMIZATION</p>
+          <h1>E+ Route Planner</h1>
+          <p class="page-subtitle">Plan the route across the remaining run: damage, blind survival, economy, Joker scaling and milestone choices.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-quiet" id="refreshRun" type="button">↻ Refresh run</button>
+          <a class="btn btn-quiet" href="./scoring-simulator.html">Edit scoring hand</a>
+        </div>
+      </header>
+
+      <section class="scope-banner">
+        <span class="scope-icon">⌖</span>
+        <div><strong>Run-aware planning, not automatic play</strong><p>It compares the shop and milestone choices currently recorded in your run, then projects the scaling events you enter. It does not invent future shops, blind targets, pack contents, income or random outcomes.</p></div>
+        <span class="scope-badge">LOCAL ENGINE</span>
+      </section>
+
+      <section class="panel run-panel">
+        <div class="section-heading">
+          <div><p class="eyebrow">CURRENT RUN SNAPSHOT</p><h2 id="runTitle">Loading current run…</h2><p class="hint" id="runSubtitle">Reading the existing tournament tracker.</p></div>
+          <span class="pill" id="runStatus">Loading</span>
+        </div>
+        <div class="run-metrics" id="runMetrics"></div>
+        <div class="run-lineup" id="runLineup"></div>
+        <div class="run-footer"><span id="shopSummary">Shop options not loaded.</span><a href="./index.html">Open run tracker →</a></div>
+      </section>
+
+      <section class="input-grid">
+        <section class="panel target-panel">
+          <div class="section-heading"><div><p class="eyebrow">SURVIVAL & PEAK DAMAGE</p><h2>Set score targets</h2><p class="hint">Enter values from the actual game. Scientific notation is supported, for example 1e300.</p></div></div>
+          <div class="fields two">
+            <label class="field"><span>NEXT BLIND REQUIRED SCORE</span><input id="requiredScore" type="text" inputmode="decimal" placeholder="Enter visible blind target"></label>
+            <label class="field"><span>E+ PEAK SCORE BENCHMARK</span><input id="ePlusTarget" type="text" inputmode="decimal" placeholder="Enter your E+ target"></label>
+          </div>
+          <div class="target-status" id="scenarioStatus"><span class="status-dot"></span><span>No hand scenario loaded. Enter a hand in Scoring Simulator.</span><a href="./scoring-simulator.html">Open simulator</a></div>
+        </section>
+
+        <section class="panel counter-panel">
+          <div class="section-heading"><div><p class="eyebrow">CURRENT RUN COUNTERS</p><h2>Full-deck and growth state</h2><p class="hint">Only enter counters you can verify from the current run.</p></div></div>
+          <div class="fields two">
+            <label class="field"><span>FULL DECK SIZE</span><input id="fullDeckSize" type="number" min="1" max="208" value="52"></label>
+            <label class="field"><span>STONE CARDS IN FULL DECK</span><input id="stoneCardsInDeck" type="number" min="0" max="208" value="0"></label>
+            <label class="field"><span>ENHANCED CARDS IN FULL DECK</span><input id="enhancedCardsInDeck" type="number" min="0" max="208" value="0"></label>
+            <label class="field"><span>CARDS ADDED TO DECK SO FAR</span><input id="cardsAddedCurrent" type="number" min="0" value="0"></label>
+            <label class="field"><span>CARDS DESTROYED SO FAR</span><input id="cardsDestroyedCurrent" type="number" min="0" value="0"></label>
+            <label class="field"><span>CARDS DISCARDED SO FAR</span><input id="cardsDiscardedCurrent" type="number" min="0" value="0"></label>
+            <label class="field"><span>PROPS USED SO FAR</span><input id="propsUsedCurrent" type="number" min="0" value="0"></label>
+            <label class="field"><span>ASTROLOGY USED SO FAR</span><input id="astrologyUsesCurrent" type="number" min="0" value="0"></label>
+          </div>
+          <label class="field advanced-state"><span>CURRENT JOKER COUNTERS JSON</span><textarea id="jokerStates" rows="3" spellcheck="false" placeholder='{"joker-popcorn":{"currentMult":25},"joker-precision-bet":{"currentMult":6}}'></textarea></label>
+        </section>
+      </section>
+
+      <section class="panel forecast-panel">
+        <div class="section-heading"><div><p class="eyebrow">FUTURE EVENT ASSUMPTIONS</p><h2>Project scaling through the remaining run</h2><p class="hint">These are user-entered event totals, not probabilities. For Magic Mask, count only discards during its remaining active rounds.</p></div><span class="pill">SCENARIO INPUT</span></div>
+        <div class="forecast-grid">
+          <label class="field"><span>SINGLE-HAND ROUND CLEARS</span><input id="singleHandClears" type="number" min="0" max="36" value="0"><small>For Precision Bet</small></label>
+          <label class="field"><span>DISCARDS DURING MASK WINDOW</span><input id="discards" type="number" min="0" max="999" value="0"><small>Only while Magic Mask is active</small></label>
+          <label class="field"><span>TWO-PAIR HANDS</span><input id="twoPairHands" type="number" min="0" max="999" value="0"><small>For Spare Trousers</small></label>
+          <label class="field"><span>STRAIGHT HANDS</span><input id="straightHands" type="number" min="0" max="999" value="0"><small>For Trapeze Artist</small></label>
+          <label class="field"><span>PROPS TO USE</span><input id="propUses" type="number" min="0" max="999" value="0"><small>For Fortune Teller</small></label>
+          <label class="field"><span>ASTROLOGY TO USE</span><input id="astrologyUses" type="number" min="0" max="999" value="0"><small>For Constellation</small></label>
+          <label class="field"><span>PLAYING CARDS TO ADD</span><input id="cardsAdded" type="number" min="0" max="999" value="0"><small>For Hologram</small></label>
+          <label class="field"><span>PLAYING CARDS TO DESTROY</span><input id="cardsDestroyed" type="number" min="0" max="999" value="0"><small>For Rare Killer and deck thinning</small></label>
+          <label class="field"><span>STONE CARDS TO ADD</span><input id="stoneCardsAdded" type="number" min="0" max="208" value="0"><small>For Diamond Joker</small></label>
+          <label class="field"><span>ENHANCED CARDS TO ADD</span><input id="enhancedCardsAdded" type="number" min="0" max="208" value="0"><small>For Driver’s License</small></label>
+          <label class="field"><span>FUTURE JOKER PURCHASES</span><input id="futureJokerBuys" type="number" min="0" max="36" value="0"><small>For Ride the Bus</small></label>
+          <label class="field"><span>FUTURE JOKER SALES</span><input id="futureJokerSales" type="number" min="0" max="36" value="0"><small>For Ride the Bus</small></label>
+          <label class="field"><span>MAGIC MASK ROUNDS REMAINING</span><input id="magicMaskRoundsLeft" type="number" min="0" max="6" value="6"><small>Its six-round window</small></label>
+        </div>
+        <div class="forecast-actions"><button class="btn btn-primary" id="calculateRoutes" type="button">Calculate E+ routes</button><button class="btn btn-quiet" id="resetForecast" type="button">Reset assumptions</button><span id="saveStatus">Assumptions are stored on this device.</span></div>
+      </section>
+
+      <section class="panel route-results" id="routeResults" aria-live="polite">
+        <div class="empty-results"><span class="empty-symbol">⌖</span><div><h2>Ready to plan your route</h2><p>Refresh your current run, enter the blind and E+ targets, then calculate.</p></div></div>
+      </section>
+
+      <div class="lower-grid">
+        <section class="panel scaling-panel">
+          <div class="section-heading"><div><p class="eyebrow">LONG-TERM JOKER VALUE</p><h2>Scaling forecast</h2><p class="hint">Only source-backed growth rules with entered event counts are projected.</p></div></div>
+          <div id="scalingResults" class="empty-small">Run the planner to see scaling projections.</div>
+        </section>
+        <section class="panel milestone-panel">
+          <div class="section-heading"><div><p class="eyebrow">RUN WAYPOINTS</p><h2>Milestone route</h2><p class="hint">Free Rare–Legendary drafts are scheduled at these stages.</p></div></div>
+          <div id="milestoneTimeline" class="milestone-timeline"></div>
+        </section>
+      </div>
+
+      <section class="panel pack-panel">
+        <div class="section-heading"><div><p class="eyebrow">CONSUMABLES & UNKNOWN OPTIONS</p><h2>Pack and inventory decisions</h2><p class="hint">Opened pack contents can be ranked. Sealed pack values and future shop rolls remain unknown.</p></div></div>
+        <div id="packResults" class="pack-results"><p class="empty-small">Run the planner to inspect open packs and unknown shop information.</p></div>
+      </section>
+
+      <section class="panel limitations-panel">
+        <div class="section-heading"><div><p class="eyebrow">MODEL BOUNDARIES</p><h2>What this route can and cannot claim</h2></div></div>
+        <div id="modelNotes" class="model-notes">
+          <p>It can compare current visible offers and project the scaling events you enter. It cannot know the contents of future shops, random packs, or future blind targets.</p>
+        </div>
+      </section>
+      <footer class="route-footer">JOKERMTT STRATEGY LAB · RUN-LEVEL ROUTE PLANNING · NO AUTOMATIC GAME ACTIONS</footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
