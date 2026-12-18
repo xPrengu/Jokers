@@ -479,8 +479,8 @@ export function buildEPlusRoutePlan({
   };
   const deckSync=deckState?.initialized
     ?reconcileScenarioWithDeck(scenario,deckState)
-    :{scenario,matched:0,missing:[],complete:false};
-  const routeScenario=deckSync.complete&&deckSync.missing.length?null:deckSync.scenario;
+    :{scenario,matched:0,missing:[],unsupportedCards:[],complete:false};
+  const routeScenario=deckSync.complete&&(deckSync.missing.length||deckSync.unsupportedCards.length)?null:deckSync.scenario;
   const owned=getCurrentLineup(runState);
   const actual=owned.map(slot=>({...slot,card:byId.get(slot.cardId)||null}));
   const options=knownOptions(runState,byId,owned);
@@ -525,9 +525,10 @@ export function buildEPlusRoutePlan({
   const packs=packAdvice(runState,byId,owned);
   const inventory=getInventoryCounts(runState);
   const warnings=[];
-  if(!routeScenario?.playedCards?.length)warnings.push(deckSync.complete&&deckSync.missing.length
-    ?"One or more cards in the saved scoring hand are missing from the complete deck snapshot. Damage calculations are blocked until the deck or hand is corrected."
+  if(!routeScenario?.playedCards?.length)warnings.push(deckSync.complete&&(deckSync.missing.length||deckSync.unsupportedCards.length)
+    ?"The saved scoring hand cannot be reconciled with the complete deck snapshot. A required card is missing or has an unmodeled enhancement, edition or seal; exact damage is blocked until corrected."
     :"No scoring hand is saved. Route comparisons can use card fit and economy only; exact damage and blind survival cannot be calculated.");
+  if(deckSync.unsupportedCards?.length&&!deckSync.complete)warnings.push("Some modeled deck cards use unmodeled enhancements, editions or seals. If one appears in the scoring hand, enter a verified supported equivalent before relying on exact damage.");
   else if(!base.complete)warnings.push(...(base.blockers||[]));
   if(unsupported.length)warnings.push("The current Joker lineup includes effects without verified scoring adapters. Final damage is withheld rather than guessed.");
   if(requiredScore===null)warnings.push("Enter the visible next-blind score requirement to test immediate survival.");
@@ -535,7 +536,9 @@ export function buildEPlusRoutePlan({
   if(packs.unknown.length)warnings.push("Sealed pack contents and reroll outcomes are unknown; they are not assigned invented values.");
   if(!deckMetrics?.complete)warnings.push("The Deck Evolution model is not a verified full-deck snapshot. Manual full-deck counters remain authoritative for Stone/Joker and enhanced-card calculations.");
   if(deckMetrics?.initialized&&!deckMetrics.complete&&deckSync.missing.length)warnings.push(deckSync.missing.length+" scoring card(s) could not be matched to the partial deck model; those hand cards remain as entered in Scoring Simulator.");
-  if(deckMetrics?.unmodeledSeals)warnings.push(deckMetrics.unmodeledSeals+" Blue/Purple seal card(s) are recorded. Their Astrology/Prop creation triggers are not yet simulated by the scoring engine.");
+  if(deckMetrics?.unmodeledSeals)warnings.push(deckMetrics.unmodeledSeals+" Blue/Purple or custom seal card(s) are recorded. Their downstream triggers are not fully simulated by the scoring engine.");
+  if(deckMetrics?.unmodeledEnhancements)warnings.push(deckMetrics.unmodeledEnhancements+" custom enhancement(s) are recorded in the deck snapshot. Their scoring effects are not modeled.");
+  if(deckMetrics?.unmodeledEditions)warnings.push(deckMetrics.unmodeledEditions+" custom edition(s) are recorded in the deck snapshot. Their scoring effects are not modeled.");
   return {
     generatedAt:new Date().toISOString(),runNumber:i(runState.runNumber,1),
     stage:runState.stage||"1-1",ordinal:stageOrdinal(runState.stage||"1-1"),
@@ -548,7 +551,7 @@ export function buildEPlusRoutePlan({
     owned:actual.map(row=>({id:row.cardId,name:row.card?.name||row.cardId,edition:row.edition,slotIndex:row.slotIndex})),
     freeSlots,propsAvailable:inventory.propsAvailable,ghostsAvailable:inventory.ghostsAvailable,
     deckModel:deckMetrics?{...deckMetrics,stateKey:DECK_STATE_KEY}:null,
-    deckSync:{matched:deckSync.matched,missing:deckSync.missing,complete:deckSync.complete},
+    deckSync:{matched:deckSync.matched,missing:deckSync.missing,unsupportedCards:deckSync.unsupportedCards||[],complete:deckSync.complete},
     scaling:scaling.details,scalingWarnings:scaling.warnings,
     milestones:milestoneTimeline(runState.stage||"1-1"),
     nextMilestone:milestoneTimeline(runState.stage||"1-1").find(item=>item.status==="upcoming")||null,
