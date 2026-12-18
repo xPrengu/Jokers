@@ -196,6 +196,8 @@ function renderDeck(){
           '<label>Enhancement<select data-deck-edit-field="enhancement">'+optionList(DECK_ENHANCEMENTS,card.enhancement)+'</select></label>'+
           '<label>Edition<select data-deck-edit-field="edition">'+optionList(DECK_EDITIONS,card.edition)+'</select></label>'+
           '<label>Seal<select data-deck-edit-field="seal">'+optionList(DECK_SEALS,card.seal)+'</select></label>'+
+          '<label class="deck-edit-check"><input type="checkbox" data-deck-edit-field="faceDown" '+(card.faceDown?"checked":"")+'> Face down</label>'+
+          '<label class="deck-edit-check"><input type="checkbox" data-deck-edit-field="debuffed" '+(card.debuffed?"checked":"")+'> Debuffed</label>'+
           '<button class="tiny-button" type="button" data-save-deck-card="'+esc(card.instanceId)+'">Save</button>'+
         '</div></details>'+
         '<button class="tiny-button" type="button" data-remove-deck-card="'+esc(card.instanceId)+'">Remove</button>'+
@@ -322,6 +324,7 @@ function confirmFullDeck(){
 function initializeStandardDeck(){
   if(deckState.initialized&&deckState.cards.length&&!confirm("Replace the current modeled deck with a fresh standard 52-card deck? This only changes the Deck Evolution snapshot."))return;
   deckState=createStandardDeckState();
+  currentHandSelection.clear();discardSelection.clear();
   persistDeck();renderDeck();fillInputs();
   showDeckOperation("Initialized a standard 52-card reference deck. Confirm it matches the live game before relying on full-deck counts.","success");
   toast("Deck snapshot initialized. Your live run was not changed.");
@@ -371,6 +374,7 @@ function importDeck(event){
   reader.onload=()=>{
     try{
       deckState=importDeckSnapshot(String(reader.result));
+      currentHandSelection.clear();discardSelection.clear();
       persistDeck();renderDeck();fillInputs();
       showDeckOperation("Imported "+deckState.cards.length+" modeled cards. Confirm the snapshot matches the live game.","success");
       if(runState)calculate();
