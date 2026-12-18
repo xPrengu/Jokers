@@ -126,9 +126,6 @@ export function evaluateHand(input = {}) {
     if (card.enhancement === "Tump" && !card.debuffed) {
       blockers.push("Tump Card scoring is not implemented because its exact scoring condition and bonuses are not transcribed in the verified catalog.");
     }
-    if (!["Base","Score","Mult","Lucky","Glass","Steel","Gold","Stone","Wild","Shadow","Quantum","Tump","Beast Tamer","Other"].includes(card.enhancement) && !card.debuffed) {
-      blockers.push("Unrecognized enhancement: " + card.enhancement + ".");
-    }
     if (card.enhancement === "Other" && !card.debuffed) {
       blockers.push("A card uses the generic Other enhancement; select its exact enhancement before calculating.");
     }
