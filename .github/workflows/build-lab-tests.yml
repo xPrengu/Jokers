@@ -14,7 +14,9 @@ on:
       - "eplus-route-engine.mjs"
       - "eplus-route-planner.js"
       - "deck-evolution.mjs"
-      - "tests/deck-evolution.test.mjs"
+      - "blind-survival.mjs"
+      - "tests/blind-survival.test.mjs"
+      - "tests/deck-evolution.test.mjs tests/blind-survival.test.mjs"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
       - "tests/strategy-brain.test.mjs"
@@ -33,6 +35,8 @@ on:
       - "eplus-route-engine.mjs"
       - "eplus-route-planner.js"
       - "deck-evolution.mjs"
+      - "blind-survival.mjs"
+      - "tests/blind-survival.test.mjs"
       - "tests/deck-evolution.test.mjs"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
@@ -56,6 +60,7 @@ jobs:
           node --check strategy-brain-worker.mjs
           node --check eplus-route-engine.mjs
           node --check deck-evolution.mjs
+          node --check blind-survival.mjs
           node --input-type=module --check < build-lab.js
           node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < strategy-brain.js
