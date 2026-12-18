@@ -344,13 +344,12 @@ export async function searchBuilds({
   const pool=buildCandidatePool({catalog,build,scenario,scenarios,evaluate});
   if(pool.candidates.length<safeSlots)throw new Error("Only "+pool.candidates.length+" supported Jokers are available for a "+safeSlots+"-slot search.");
   const total=countCombinations(pool.candidates.length,safeSlots);
-  const precomputeEvaluations=(cardPool.scoreEvaluations||0)+(pool.scoreEvaluations||0);
-  const availableBudget=Math.max(1,budget-precomputeEvaluations);
-  const compositionBudget=Math.max(scenarios.length,Math.floor(availableBudget*.72));
+  const setupEvaluations=(cardPool.scoreEvaluations||0)+(pool.scoreEvaluations||0);
+  const compositionBudget=budget<100?budget:Math.max(scenarios.length,Math.floor(budget*.72));
   const planned=Math.min(total,Math.max(1,Math.floor(compositionBudget/scenarios.length)));
   const best=[];
   const started=Date.now();
-  let evaluated=0,scoreEvaluations=precomputeEvaluations,cancelled=false;
+  let evaluated=0,searchEvaluations=0,cancelled=false;
   const currentLineup=(build.slots||[]).filter(Boolean).map(slot=>{
     const card=catalog.find(item=>item.id===slot.cardId);
     return {cardId:slot.cardId,card,edition:slot.edition||"Base",state:scenario.context?.jokerStates?.[slot.cardId]||{}};
@@ -358,19 +357,18 @@ export async function searchBuilds({
   let currentBuild=null;
   if(currentLineup.length&&currentLineup.length<=safeSlots){
     const current=lineupResult(currentLineup,scenarios,catalog,evaluate);
-    scoreEvaluations+=current.evaluationCount||0;
     if(current.complete)currentBuild={lineup:currentLineup,result:current.result,scenario:current.scenario,scenarioIndex:current.scenarioIndex};
   }
   for(const combo of makeCombinations(pool.candidates,safeSlots)){
     if(shouldCancel()){cancelled=true;break;}
-    if(scoreEvaluations+scenarios.length>budget*0.9)break;
+    if(searchEvaluations+scenarios.length>compositionBudget)break;
     const raw=combo.map(row=>({
       cardId:row.card.id,card:row.card,edition:row.edition||"Base",
       state:scenario.context?.jokerStates?.[row.card.id]||{}
     }));
     const ordered=canonicalOrder(raw);
     const result=lineupResult(ordered,scenarios,catalog,evaluate);
-    scoreEvaluations+=result.evaluationCount||0;
+    searchEvaluations+=result.evaluationCount||0;
     insertTop(best,{
       lineup:ordered,result:result.result,scenario:result.scenario,
       scenarioIndex:result.scenarioIndex
@@ -379,7 +377,7 @@ export async function searchBuilds({
     if(evaluated%chunkSize===0){
       onProgress({
         phase:"search",evaluated,total:planned,allCombinations:total,
-        scoreEvaluations,scenarioCount:scenarios.length,
+        scoreEvaluations:searchEvaluations,scenarioCount:scenarios.length,
         percent:Math.min(99,Math.floor(evaluated/planned*100)),
         elapsedMs:Date.now()-started
       });
@@ -390,7 +388,7 @@ export async function searchBuilds({
 
   if(!cancelled){
     const refine=best.slice(0,refineCount);
-    const budgetState={used:scoreEvaluations,limit:budget};
+    const budgetState={used:searchEvaluations,limit:budget};
     for(let i=0;i<refine.length;i++){
       if(shouldCancel()){cancelled=true;break;}
       if(budgetState.used>=budget)break;
@@ -405,7 +403,7 @@ export async function searchBuilds({
         await yieldControl();
       }
     }
-    scoreEvaluations=budgetState.used;
+    searchEvaluations=budgetState.used;
   }
   best.sort((a,b)=>b.result.score-a.result.score);
   const deduped=[],seen=new Set();
@@ -425,7 +423,7 @@ export async function searchBuilds({
   };
   return {
     status:cancelled?"cancelled":"completed",
-    evaluated,totalCombinations:total,searchBudget:budget,scoreEvaluations,
+    evaluated,totalCombinations:total,searchBudget:budget,scoreEvaluations:searchEvaluations,setupEvaluations,
     exhaustive:evaluated===total&&!cancelled,
     orderRefinement:safeSlots<=5
       ?"The finalist search optimized supported Joker editions, then tested every Joker order while budget allowed."
