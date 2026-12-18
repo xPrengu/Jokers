@@ -252,6 +252,10 @@ function blindStatsHtml(label,stats,trials){
       '<span>10th percentile<strong>'+formatScore(stats.p10TotalScore)+'</strong></span>'+
       '<span>Median total<strong>'+formatScore(stats.medianTotalScore)+'</strong></span>'+
       '<span>90th percentile<strong>'+formatScore(stats.p90TotalScore)+'</strong></span>'+
+      '<span>Avg. discards used<strong>'+Number(stats.averageDiscardsUsed||0).toFixed(2)+'</strong></span>'+
+      '<span>Avg. discard actions<strong>'+Number(stats.averageDiscardActions||0).toFixed(2)+'</strong></span>'+
+      '<span>Avg. hands played<strong>'+Number(stats.averageHandsPlayed||0).toFixed(2)+'</strong></span>'+
+      '<span>Cards played / hand<strong>'+Number(stats.averageCardsPlayedPerHand||0).toFixed(2)+'</strong></span>'+
     '</div>'+
     '<p class="blind-hand-averages">Average score by hand: '+stats.averageScorePerHand.map((value,index)=>"H"+(index+1)+" "+formatScore(value)).join(" · ")+'</p>'+
     '<p class="blind-hand-averages">Best-hand types: '+Object.entries(stats.handTypeCounts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,count])=>esc(name)+" ("+count+")").join(" · ")+'</p></article>';
@@ -267,26 +271,27 @@ function renderBlindResult(result){
     const card=deckState.cards.find(item=>item.instanceId===id);
     return card?deckCardLabel(card):id;
   });
-  const cards=[blindStatsHtml("KEEP CURRENT HAND",result.keep,result.trials)];
-  if(result.suggested)cards.push(blindStatsHtml(same?"SUGGESTED + YOUR SELECTED DISCARD":"MODEL-GUIDED DISCARD",result.suggested,result.trials));
-  if(result.selected&&!same)cards.push(blindStatsHtml("YOUR SELECTED DISCARD",result.selected,result.trials));
+  const cards=[
+    blindStatsHtml("NO-DISCARD BASELINE",result.keep,result.trials),
+    blindStatsHtml(same?"MODEL-GUIDED PLAN · SAME AS YOUR DISCARD":"ADAPTIVE MULTI-HAND PLAN",result.suggested,result.trials)
+  ];
+  if(result.selected&&!same)cards.push(blindStatsHtml("YOUR MANUAL FIRST DISCARD + ADAPTIVE PLAN",result.selected,result.trials));
   const bestStats=result.recommendation==="suggested-discard"?result.suggested:
     result.recommendation==="selected-discard"?result.selected:result.keep;
   const delta=(bestStats.clearProbability-result.keep.clearProbability)*100;
   const decision={
-    keep:"Keep the current hand",
-    "suggested-discard":"Use the model-guided discard suggestion",
-    "selected-discard":"Use your selected discard"
-  }[result.recommendation]||"Keep the current hand";
+    keep:"Use the no-discard baseline",
+    "suggested-discard":"Use the adaptive multi-hand plan",
+    "selected-discard":"Use your manual first discard, then adapt"
+  }[result.recommendation]||"Use the adaptive multi-hand plan";
   const suggestionText=suggestedNames.length
-    ?"Advisor suggestion: "+suggestedNames.join(", ")+". "
-    :"Advisor suggestion: none. ";
+    ?"First-hand suggestion: "+suggestedNames.join(", ")+". "
+    :"First-hand suggestion: none; retain the current hand. ";
   target.innerHTML=
-    '<div class="blind-result-heading"><div><span class="eyebrow">ESTIMATED OUTCOME</span><h3>Blind target: '+formatScore(result.target)+'</h3><p>'+result.trials+' trials used'+(result.requestedTrials!==result.trials?' (requested '+result.requestedTrials+')':'')+' · '+result.handsRemaining+' hands per trial · '+result.deckSize+' cards in full deck</p></div><span class="pill">'+(result.keep.clearProbability>=.8?"High estimate":result.keep.clearProbability>=.4?"Uncertain":"Low estimate")+'</span></div>'+
+    '<div class="blind-result-heading"><div><span class="eyebrow">ESTIMATED OUTCOME</span><h3>Blind target: '+formatScore(result.target)+'</h3><p>'+result.trials+' trials used'+(result.requestedTrials!==result.trials?' (requested '+result.requestedTrials+')':'')+' · '+result.handsRemaining+' hands per trial · '+result.deckSize+' cards in full deck</p></div><span class="pill">'+(result.suggested.clearProbability>=.8?"High estimate":result.suggested.clearProbability>=.4?"Uncertain":"Low estimate")+'</span></div>'+
     '<div class="blind-result-grid">'+cards.join("")+'</div>'+
-    '<div class="blind-recommendation"><strong>Discard advisor</strong><p>'+esc(suggestionText)+esc(result.suggestionReason)+' '+esc(decision)+' was the strongest tested option. Difference from keeping: '+(delta>=0?"+":"")+delta.toFixed(1)+' percentage points. '+esc(result.recommendationReason)+'</p></div>'+
-    '<div class="blind-warnings">'+result.warnings.map(item=>'<p>'+esc(item)+'</p>').join("")+'</div>'+
-    "";
+    '<div class="blind-recommendation"><strong>Multi-hand decision</strong><p>'+esc(suggestionText)+esc(result.suggestionReason)+' '+esc(decision)+'. Clear-rate difference from the no-discard baseline: '+(delta>=0?"+":"")+delta.toFixed(1)+' percentage points. '+esc(result.recommendationReason)+'</p></div>'+
+    '<div class="blind-warnings">'+result.warnings.map(item=>'<p>'+esc(item)+'</p>').join("")+'</div>';
 }
 function runBlindSimulation(){
   try{
