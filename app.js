@@ -1080,8 +1080,10 @@ async function start() {
   try {
     const response = await fetch('./data/cards.json');
     if (!response.ok) throw new Error(`Card data request failed: ${response.status}`);
-    library = await response.json();
-    for (const card of library) byId.set(card.id, card);
+    const catalog = await response.json();
+    if (!Array.isArray(catalog)) throw new Error('Card catalog must be a JSON array.');
+    for (const card of catalog) byId.set(card.id, card); // Keep archived IDs resolvable for saved run history.
+    library = catalog.filter(card => card.status !== 'retired'); // Only current Jokers appear in new pickers and recommendations.
     try { state = normalizeState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); }
     catch { state = freshState(); }
     state.shop.packs.forEach(pack => {
