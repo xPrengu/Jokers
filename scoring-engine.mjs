@@ -281,7 +281,7 @@ export function evaluateHand(input = {}) {
   const hasEditionJoker=hasJoker("joker-edition-joker");
 
   for (const slot of jokerSlots) {
-    const card=slot.card, id=slot.cardId, state=context.jokerStates[id] || {};
+    const card=slot.card, id=slot.cardId, state=context.jokerStates[id] || slot.state || {};
     if (!card) continue;
     const beforeChips=chips, beforeMult=mult;
     const edition=slot.edition || "Base";
