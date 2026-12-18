@@ -44,7 +44,8 @@ const SUPPORTED_JOKERS = new Set([
 const STATE_ONLY_JOKERS = new Set([
   "joker-magician","joker-star-wish","joker-astronomer","joker-cartomancer",
   "joker-merry-andy","joker-certificate","joker-trading-card","joker-luchador",
-  "joker-marble-joker","joker-invisible-joker","joker-chicot","joker-perkeo"
+  "joker-marble-joker","joker-invisible-joker","joker-chicot","joker-perkeo",
+  "joker-transform","joker-ouroboros","joker-continuous-strike"
 ]);
 
 const FOOD_JOKERS = new Set([
@@ -110,11 +111,17 @@ export function evaluateHand(input = {}) {
     if (card.enhancement === "Tump" && !card.debuffed) {
       blockers.push("Tump Card scoring is not implemented because its exact scoring condition and bonuses are not transcribed in the verified catalog.");
     }
+    if (!["Base","Score","Mult","Lucky","Glass","Steel","Gold","Stone","Wild","Shadow","Quantum","Tump","Beast Tamer","Other"].includes(card.enhancement) && !card.debuffed) {
+      blockers.push("Unrecognized enhancement: " + card.enhancement + ".");
+    }
     if (card.enhancement === "Other" && !card.debuffed) {
       blockers.push("A card uses the generic Other enhancement; select its exact enhancement before calculating.");
     }
     if (card.enhancement === "Beast Tamer" && Number(card.level || 1) > 1 && !card.debuffed) {
       blockers.push("Beast Tamer level 2 scoring is not specified in the current catalog; only level 1 is encoded.");
+    }
+    if (!["None","Red","Blue","Gold","Purple","Black"].includes(card.seal) && !card.debuffed) {
+      blockers.push("Unrecognized seal: " + card.seal + ".");
     }
     if (card.seal === "Gold" && !card.debuffed) {
       blockers.push("Gold Seal has a source screenshot but its exact effect is not transcribed; the engine will not guess its scoring effect.");
@@ -129,9 +136,6 @@ export function evaluateHand(input = {}) {
   }
   if (hasJoker("joker-ouroboros") && playedCards.length === 5) {
     blockers.push("Ouroboros changes the last card's treatment when five cards are played; its exact scoring order is not verified.");
-  }
-  if (hasJoker("joker-continuous-strike") && (context.roundNumber === 1 || context.handType === "Four of a Kind")) {
-    blockers.push("Continuous Strike's 'first round' growth timing and when its X Mult increase applies are not sufficiently specified.");
   }
   if (hasJoker("joker-yorick")) {
     blockers.push("Yorick's source transcription contains ambiguous threshold notation (20[0] and 100[0]); enter a verified effect before scoring.");
@@ -158,6 +162,9 @@ export function evaluateHand(input = {}) {
     fourFingers, smeared, sailorMoon, pareidolia,
     twoPairOverride:hasJoker("joker-two-pair")
   });
+  if (hasJoker("joker-continuous-strike") && context.roundNumber === 1 && hand.type === "Four of a Kind") {
+    blockers.push("Continuous Strike's 'first round' growth timing and when its X Mult increase applies are not sufficiently specified.");
+  }
   if (!hand || !BASE_HANDS[hand.type]) {
     blockers.push("This card combination could not be classified as a supported JokerMTT poker hand.");
     return resultObject({complete:false,blockers,warnings,trace,randomOutcomes,destroyedCards,moneyEarned,chips:0,mult:0,partialScore:null,hand:null,jokerOrder:jokerSlots.map(s=>s.card?.name||s.cardId)});
@@ -293,7 +300,7 @@ export function evaluateHand(input = {}) {
       case "joker-droll-joker": if(hasFlush){mult+=15;description.push("+15 Mult (Flush)");}break;
       case "joker-crazy-joker": if(hasStraight){mult+=18;description.push("+18 Mult (Straight)");}break;
       case "joker-mad-joker": if(hasTwoPair){mult+=10;description.push("+10 Mult (Two Pair)");}break;
-      case "joker-zany-joker": if(hasThree){mult+=12;description.push("+12 Mult (Three of a Kind)");}break;
+      case "joker-zany-joker": if(hasThree){mult+=12;description.push("+12 Mult (contains Three of a Kind)");}break;
       case "joker-jolly-joker": if(hasPair){mult+=8;description.push("+8 Mult (Pair)");}break;
       case "joker-geometric-amplification": mult+=40;description.push("+40 Mult");break;
       case "joker-clay-miner": {const value=4*context.stoneCardsInDeck;mult+=value;description.push("+"+value+" Mult from Stone cards");break;}
@@ -331,7 +338,7 @@ export function evaluateHand(input = {}) {
       case "joker-the-tribe": if(hasFlush){mult*=2.5;description.push("X2.5 Mult (Flush)");}break;
       case "joker-the-order": if(hasStraight){mult*=3;description.push("X3 Mult (Straight)");}break;
       case "joker-the-family": if(hasFour){mult*=4;description.push("X4 Mult (Four of a Kind)");}break;
-      case "joker-the-trio": if(hand.type==="Three of a Kind"){mult*=3;description.push("X3 Mult (Three of a Kind)");}break;
+      case "joker-the-trio": if(hasThree){mult*=3;description.push("X3 Mult (contains Three of a Kind)");}break;
       case "joker-the-duo": if(hasPair){mult*=2;description.push("X2 Mult (Pair)");}break;
       case "joker-hologram": {const x=numberState(state,"currentXMult",1+context.cardsAddedToDeck*0.25);mult*=x;description.push("Hologram X"+round4(x)+" Mult");break;}
       case "joker-diamond-joker": {const x=numberState(state,"currentXMult",1+context.stoneCardsInDeck*0.5);mult*=x;description.push("Diamond Joker X"+round4(x)+" Mult");break;}
@@ -517,6 +524,7 @@ function classifyHand(cards,options={}) {
 
   const flushSubset=findFlush(cards,options.fourFingers,smeared);
   const straightSubset=findStraight(cards,options.fourFingers,sailorMoon);
+  const straightFlushSubset=findStraightFlush(cards,options.fourFingers,smeared,sailorMoon);
   const flushFiveGroup=fiveGroup&&isSameFlush(fiveGroup.items,smeared)?fiveGroup:null;
   const flushHouseGroups=groupRows.filter(row=>row.count===3).flatMap(three=>groupRows.filter(row=>row.count===2).map(two=>[...three.items,...two.items]))
     .find(subset=>subset.length===5&&isSameFlush(subset,smeared));
@@ -524,7 +532,7 @@ function classifyHand(cards,options={}) {
   if(flushFiveGroup) {selectedType="Flush Five";selectedCards=flushFiveGroup.items;}
   else if(flushHouseGroups) {selectedType="Flush House";selectedCards=flushHouseGroups;}
   else if(fiveGroup) {selectedType="Five of a Kind";selectedCards=fiveGroup.items;}
-  else if(straightSubset&&flushSubset&&sameCardSet(straightSubset,flushSubset)) {selectedType="Straight Flush";selectedCards=straightSubset;}
+  else if(straightFlushSubset) {selectedType="Straight Flush";selectedCards=straightFlushSubset;}
   else if(fourGroup) {selectedType="Four of a Kind";selectedCards=fourGroup.items.slice(0,4);}
   else if(options.twoPairOverride&&twoPair) {selectedType="Four of a Kind";selectedCards=pairGroups.slice(0,2).flatMap(row=>row.items.slice(0,2));}
   else if(threeGroup&&pairGroups.some(row=>row.rank!==threeGroup.rank&&row.count>=2)) {selectedType="Full House";selectedCards=[...threeGroup.items.slice(0,3),...pairGroups.find(row=>row.rank!==threeGroup.rank).items.slice(0,2)];}
@@ -543,8 +551,8 @@ function classifyHand(cards,options={}) {
   return {
     type:selectedType,scoringCards,
     flags:{
-      flush:["Flush","Straight Flush","Flush House","Flush Five"].includes(selectedType),
-      straight:["Straight","Straight Flush"].includes(selectedType),
+      flush:Boolean(flushSubset),
+      straight:Boolean(straightSubset),
       pair:pairGroups.length>0,
       twoPair:twoPair,
       threeOfKind:!!threeGroup,
@@ -552,6 +560,24 @@ function classifyHand(cards,options={}) {
       rankGroups:rankCount
     }
   };
+}
+
+function findStraightFlush(cards,allowFour,smeared,sailorMoon) {
+  const sizes=cards.length>=5?[5,...(allowFour?[4]:[])]:allowFour&&cards.length>=4?[4]:[];
+  for(const size of sizes) {
+    for(const subset of combinations(cards.filter(card=>card.enhancement!=="Stone"),size)) {
+      if(isSameFlush(subset,smeared) && isStraightSubset(subset,sailorMoon)) return subset;
+    }
+  }
+  return null;
+}
+function isStraightSubset(subset,sailorMoon) {
+  const ranks=subset.map(card=>effectiveRank(card,sailorMoon));
+  if(ranks.some(rank=>!rank))return false;
+  const values=[...new Set(ranks.map(rank=>RANK_VALUES[rank]===11?14:RANK_VALUES[rank]))].sort((a,b)=>a-b);
+  if(values.length!==subset.length)return false;
+  return values.every((value,index)=>index===0||value===values[index-1]+1) ||
+    (values.length===5 && [2,3,4,5,14].every(value=>values.includes(value)));
 }
 
 function findFlush(cards,allowFour,smeared) {
@@ -573,12 +599,7 @@ function isSameFlush(cards,smeared) {
 function findStraight(cards,allowFour,sailorMoon) {
   for(const size of (cards.length>=5?[5,...(allowFour?[4]:[])]:allowFour&&cards.length>=4?[4]:[])) {
     for(const subset of combinations(cards.filter(card=>card.enhancement!=="Stone"),size)) {
-      const ranks=subset.map(card=>effectiveRank(card,sailorMoon));
-      if(ranks.some(rank=>!rank))continue;
-      const values=[...new Set(ranks.map(rank=>RANK_VALUES[rank]===11?14:RANK_VALUES[rank]))].sort((a,b)=>a-b);
-      if(values.length!==size)continue;
-      if(values.every((value,index)=>index===0||value===values[index-1]+1))return subset;
-      if(size===5&&[2,3,4,5,14].every(value=>values.includes(value)))return subset;
+      if(isStraightSubset(subset,sailorMoon))return subset;
     }
   }
   return null;
