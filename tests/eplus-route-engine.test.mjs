@@ -185,6 +185,17 @@ test("a complete deck snapshot blocks damage when the saved hand contains a dest
  assert.equal(result.currentScore,null);
  assert.ok(result.warnings.some(text=>text.includes("missing from the complete deck snapshot")));
 });
+
+test("unsupported custom seal on a played deck card blocks an exact score claim",()=>{
+ let deck=createStandardDeckState();
+ deck.cards.find(card=>card.instanceId==="base-hearts-K").seal="Cosmic";
+ const result=buildEPlusRoutePlan({
+  runState:makeRun(),catalog,scenario:hand,settings:createRouteSettings(),deckState:deck
+ });
+ assert.equal(result.deckSync.unsupportedCards.length,1);
+ assert.equal(result.currentScore,null);
+ assert.ok(result.warnings.some(text=>text.includes("unmodeled enhancement, edition or seal")));
+});
 test("missing scoring scenario blocks score claims but still creates strategic routes",()=>{
  const result=buildEPlusRoutePlan({runState:makeRun(),catalog,scenario:null});
  assert.equal(result.currentScore,null);
