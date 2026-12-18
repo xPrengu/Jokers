@@ -28,9 +28,12 @@ on:
       - "strategy-brain.mjs"
       - "strategy-brain.js"
       - "strategy-brain-worker.mjs"
+      - "eplus-route-engine.mjs"
+      - "eplus-route-planner.js"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
       - "tests/strategy-brain.test.mjs"
+      - "tests/eplus-route-engine.test.mjs"
       - ".github/workflows/build-lab-tests.yml"
 
 jobs:
