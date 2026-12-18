@@ -135,7 +135,7 @@ function currentContext(runState,scenario,settings,cash){
     cardsDestroyedTotal:n(settings.cardsDestroyedCurrent,n(base.cardsDestroyedTotal,0)),
     cardsDiscardedTotal:n(settings.cardsDiscardedCurrent,n(base.cardsDiscardedTotal,0)),
     jokerStates:{...(base.jokerStates||{}),...(settings.jokerStates||{})},
-    handLevels:settings.handLevels&&typeof settings.handLevels==="object"?settings.handLevels:(base.handLevels||{})
+    handLevels:{...(base.handLevels||{}),...(settings.handLevels||{})}
   };
 }
 
@@ -534,6 +534,7 @@ export function buildEPlusRoutePlan({
   if(ePlusTarget===null)warnings.push("Enter your E+ benchmark to test the projected future hand.");
   if(packs.unknown.length)warnings.push("Sealed pack contents and reroll outcomes are unknown; they are not assigned invented values.");
   if(!deckMetrics?.complete)warnings.push("The Deck Evolution model is not a verified full-deck snapshot. Manual full-deck counters remain authoritative for Stone/Joker and enhanced-card calculations.");
+  if(deckMetrics?.initialized&&!deckMetrics.complete&&deckSync.missing.length)warnings.push(deckSync.missing.length+" scoring card(s) could not be matched to the partial deck model; those hand cards remain as entered in Scoring Simulator.");
   if(deckMetrics?.unmodeledSeals)warnings.push(deckMetrics.unmodeledSeals+" Blue/Purple seal card(s) are recorded. Their Astrology/Prop creation triggers are not yet simulated by the scoring engine.");
   return {
     generatedAt:new Date().toISOString(),runNumber:i(runState.runNumber,1),
