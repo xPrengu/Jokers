@@ -18,6 +18,7 @@ on:
       - "deck-evolution.mjs"
       - "blind-survival.mjs"
       - "tests/blind-survival.test.mjs"
+      - "tests/deck-evolution.test.mjs"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
       - "tests/strategy-brain.test.mjs"
