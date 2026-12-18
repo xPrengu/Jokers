@@ -14,6 +14,7 @@ export const BASE_HANDS = {
 };
 
 export const RANK_VALUES = { "2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,J:10,Q:10,K:10,A:11 };
+export const VALID_SUITS = ["Spades","Hearts","Clubs","Diamonds"];
 export const EDITION_EFFECTS = {
   Foil: { chips: 50 },
   Holographic: { mult: 10 },
@@ -120,7 +121,7 @@ export function evaluateHand(input = {}) {
     if (card.enhancement !== "Stone" && !Object.prototype.hasOwnProperty.call(RANK_VALUES,card.rank) && !card.debuffed) {
       blockers.push(cardLabel(card) + " has an unrecognized rank: " + card.rank + ".");
     }
-    if (!["Stone","Wild"].includes(card.enhancement) && !SUITS.includes(card.suit) && !card.debuffed) {
+    if (!["Stone","Wild"].includes(card.enhancement) && !VALID_SUITS.includes(card.suit) && !card.debuffed) {
       blockers.push(cardLabel(card) + " has an unrecognized suit: " + card.suit + ".");
     }
     if (card.enhancement === "Tump" && !card.debuffed) {
