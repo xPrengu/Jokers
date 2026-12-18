@@ -79,6 +79,29 @@ Deck card corrections do not change in-game added/destroyed counters. Applying D
 
 The Deck Evolution snapshot can be exported/imported as JSON. The live run tracker remains unchanged; manually update the actual run after the corresponding game action occurs.
 
+## Blind Survival & Draw Simulation
+
+The Route Planner includes a Monte Carlo Blind Survival simulator. Select the exact current hand (1–12 cards) from the complete Deck Evolution snapshot, set the current hand size, optionally mark cards to discard, enter the visible next-Blind score target, hands remaining, discards remaining and trial count.
+
+The simulator:
+- Samples draws without replacement from the remaining modeled deck.
+- Compares keeping the current hand with the exact first-hand discard selection.
+- Greedily chooses the highest-scoring supported play (up to five cards, or three with Hat Trick).
+- Keeps unplayed cards in hand and refills from the remaining deck between hands.
+- Reports estimated Blind-clear probability, average/median total score, 10th/90th percentile, average score per hand and best-hand frequency.
+- Uses a seeded random generator so the same inputs and trial count produce repeatable estimates.
+
+The model is intentionally bounded:
+- The discard comparison covers only the first-hand discard decision. Later discard decisions are not optimized.
+- It uses a greedy highest-score play policy, not a full decision-tree search over all future hands.
+- Dynamic Joker growth is held at the entered/current value during the simulation.
+- Boss Blind rules are not inferred from a text label. The Boss Blind note field is reference-only; apply known card debuffs/face-down states to the deck snapshot. Hand-type restrictions and custom Boss effects are not automatically applied.
+- Draw order is sampled from the current complete deck snapshot. Any missing, stale or incorrectly edited deck card changes the estimated probabilities.
+- Unsupported scoring effects block the estimate rather than being assigned guessed values.
+- The result is a Monte Carlo estimate, not a guarantee or a substitute for checking the actual in-game state.
+
+Use 100 trials for quick checks, 250 for a balanced estimate, or 500 for a more stable estimate on mobile/desktop. A work budget automatically reduces the effective trial count for unusually large hand sizes or many remaining hands, and the UI reports the actual count used.
+
 Consumable fit scores are ranking hints, not simulated damage. Random card creation, random destruction, and high-risk Ghost effects require the player to inspect the exact card and in-game target.
 
 ## Survival, E+ and economy inputs

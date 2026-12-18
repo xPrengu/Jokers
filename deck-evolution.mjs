@@ -161,7 +161,9 @@ export function updateDeckCard(input,instanceId,changes={}){
     ...current,rank,suit,enhancement,
     edition:allowed(changes.edition??current.edition,DECK_EDITIONS,"Base"),
     seal:allowed(changes.seal??current.seal,DECK_SEALS,"None"),
-    level:Math.max(1,Math.floor(Number(changes.level??current.level)||1))
+    level:Math.max(1,Math.floor(Number(changes.level??current.level)||1)),
+    faceDown:Boolean(changes.faceDown??current.faceDown),
+    debuffed:Boolean(changes.debuffed??current.debuffed)
   };
   state.history.push({
     action:"Manual card correction",
