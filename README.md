@@ -44,7 +44,7 @@ GitHub Actions also checks the JavaScript module syntax and runs these tests on 
 
 ## Strategy Brain
 
-The first search phase is a bounded single-hand lineup optimizer, not a multi-round solver. It keeps up to 43 supported, hand-relevant Jokers (including synergy enablers), evaluates up to 1,000,000 Joker compositions, then brute-forces left-to-right permutations for the leading candidate lineups. Unsupported/state-only Jokers are excluded and reported. Dynamic counters and the entered deck state must be accurate.
+The first search phase is a bounded single-hand lineup optimizer, not a multi-round solver. It keeps up to 43 supported, hand-relevant Jokers (including synergy enablers), evaluates up to 1,000,000 Joker compositions, then refines left-to-right order for the leading candidate lineups. For up to five slots it tests all permutations of each refined finalist; for six to eight slots it compares canonical and reverse orders to avoid factorial work on mobile. Unsupported/state-only Jokers and supported Jokers outside the shortlist are reported. Dynamic counters and the entered deck state must be accurate. It preserves saved editions for already-owned Jokers; it does not yet optimize every new Joker edition assignment.
 
 ## Scoring engine
 
