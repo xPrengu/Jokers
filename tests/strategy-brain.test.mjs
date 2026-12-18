@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  countCombinations,canonicalOrder,permutations,buildCandidatePool,searchBuilds
+  countCombinations,canonicalOrder,permutations,buildCandidatePool,buildCardScenarioPool,searchBuilds
 } from "../strategy-brain.mjs";
+import {createStandardDeckState} from "../deck-evolution.mjs";
 
 const catalog=[
  {id:"joker-jolly-joker",name:"Jolly Joker",type:"Joker",rarity:"Common",description:"+8 Mult if played hand contains a Pair.",status:"active"},
@@ -43,6 +44,38 @@ test("candidate pool includes synergy enablers and excludes incompatible effects
  assert.ok(pool.excluded.some(row=>row.id==="joker-blueprint"));
  assert.equal(pool.activeCount,6);
  assert.equal(pool.supportedCount,5);
+});
+test("full-deck card search samples real card configurations and preserves their attributes",()=>{
+ const deck=createStandardDeckState();
+ deck.cards[0].enhancement="Score";
+ deck.cards[1].edition="Foil";
+ deck.cards[2].seal="Red";
+ const pool=buildCardScenarioPool({
+  deckState:deck,scenario,maxScenarios:6,sampleSize:240,seed:77
+ });
+ assert.equal(pool.usedFullDeck,true);
+ assert.equal(pool.deckSize,52);
+ assert.ok(pool.sampledCombinations>0);
+ assert.ok(pool.validCombinations>0);
+ assert.ok(pool.scenarios.length<=6);
+ assert.ok(pool.scenarios.length>1);
+ assert.ok(pool.scenarios.slice(1).every(row=>row.source==="deck-sample"));
+ assert.ok(pool.scenarios.flatMap(row=>row.playedCards).some(card=>card.enhancement==="Score"));
+});
+test("peak build search returns its winning card configuration and Joker editions",async()=>{
+ const result=await searchBuilds({
+  catalog,build:{baseSlots:2,slots:[]},scenario,
+  deckState:createStandardDeckState(),cardSearch:true,maxCardScenarios:5,
+  cardSampleSize:180,slots:2,maxEvaluations:120,topCount:3,refineCount:3,chunkSize:5
+ });
+ assert.equal(result.status,"completed");
+ assert.ok(result.cardSearch.usedFullDeck);
+ assert.ok(result.cardSearch.scenarioCount>1);
+ assert.ok(result.scoreEvaluations<=result.searchBudget);
+ assert.ok(result.best.length>0);
+ assert.ok(result.best[0].cardConfiguration.playedCards.length>=2);
+ assert.ok(result.best[0].lineup.every(slot=>["Base","Foil","Holographic","Polychrome","Negative"].includes(slot.edition)));
+ assert.ok(result.best[0].jokerOrder.length===2);
 });
 test("search evaluates combinations, refines order, and returns a real score",async()=>{
  const result=await searchBuilds({
