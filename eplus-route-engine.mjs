@@ -111,7 +111,8 @@ function knownOptions(runState,catalogById,lineup){
   }).filter(Boolean);
   const stage=runState.stage||"1-1";
   const milestone=runState.milestones?.[stage];
-  const free=MILESTONE_STAGES.includes(stage)&&milestone&&!milestone.resolved
+  const completeMilestone=(milestone?.offers||[]).filter(Boolean).length===3;
+  const free=MILESTONE_STAGES.includes(stage)&&milestone&&!milestone.resolved&&completeMilestone
     ?(milestone.offers||[]).map((id,index)=>({card:id&&catalogById.get(id),index})).filter(row=>row.card)
       .map(row=>({card:row.card,price:0,source:"milestone",index:row.index,fit:strategicFit(row.card,lineup,catalogById,runState)}))
     :[];
@@ -146,6 +147,7 @@ export function forecastJokerStates(currentStates={},forecastInput={},stage="1-1
   const added=n(scenarioContext.cardsAddedToDeck)+i(forecast.cardsAdded);
   const destroyed=n(scenarioContext.cardsDestroyedTotal)+i(forecast.cardsDestroyed);
   const stone=n(scenarioContext.stoneCardsInDeck)+i(forecast.stoneCardsAdded);
+  const projectedStates=forecastJokerStates(states,forecast,runState.stage||"1-1",context);
   const single=i(forecast.singleHandClears);
   if(single>0)write("joker-precision-bet","currentMult",read("joker-precision-bet","currentMult",0)+(single*(single+1))/2);
   if(i(forecast.discards)>0)write("joker-magic-mask","currentMult",read("joker-magic-mask","currentMult",0)+4*i(forecast.discards));
@@ -187,17 +189,18 @@ export function projectScaling(lineup,catalog,context,forecastInput={},runState=
   add("joker-spare-trousers","currentMult",trousersCurrent,trousersCurrent+2*i(forecast.twoPairHands),"Mult",
     "Adds +2 Mult for each projected Two Pair hand.");
   const xRules=[
-    ["joker-trapeze-artist","currentXMult",read("joker-trapeze-artist","currentXMult",1)+.5*i(forecast.straightHands),"Each Straight hand adds X0.5 Mult."],
-    ["joker-ride-the-bus","currentXMult",Math.max(1,read("joker-ride-the-bus","currentXMult",1)+i(forecast.futureJokerBuys)-i(forecast.futureJokerSales)),"Each Joker purchase adds X1 Mult; each sale removes X1 Mult."],
-    ["joker-fortune-teller","currentXMult",read("joker-fortune-teller","currentXMult",1)+.1*i(forecast.propUses),"Each Prop used adds X0.1 Mult."],
-    ["joker-constellation","currentXMult",read("joker-constellation","currentXMult",1)+.1*i(forecast.astrologyUses),"Each Astrology card used adds X0.1 Mult."],
-    ["joker-hologram","currentXMult",read("joker-hologram","currentXMult",1)+.25*i(forecast.cardsAdded),"Each playing card added to the deck adds X0.25 Mult."],
-    ["joker-killer-rare","currentXMult",read("joker-killer-rare","currentXMult",1)+.25*i(forecast.cardsDestroyed),"Each card destroyed adds X0.25 Mult."],
-    ["joker-diamond-joker","currentXMult",read("joker-diamond-joker","currentXMult",1)+.5*i(forecast.stoneCardsAdded),"Each Stone card in the full deck adds X0.5 Mult."]
+    ["joker-trapeze-artist","currentXMult","Each Straight hand adds X0.5 Mult."],
+    ["joker-ride-the-bus","currentXMult","Each Joker purchase adds X1 Mult; each sale removes X1 Mult."],
+    ["joker-fortune-teller","currentXMult","Each Prop used adds X0.1 Mult."],
+    ["joker-constellation","currentXMult","Each Astrology card used adds X0.1 Mult."],
+    ["joker-hologram","currentXMult","Each playing card added to the deck adds X0.25 Mult."],
+    ["joker-killer-rare","currentXMult","Each card destroyed adds X0.25 Mult."],
+    ["joker-diamond-joker","currentXMult","Each Stone card in the full deck adds X0.5 Mult."]
   ];
-  for(const [id,key,value,explanation] of xRules){
+  for(const [id,key,explanation] of xRules){
     const current=read(id,key,id==="joker-hologram"?1+n(context.cardsAddedToDeck)*.25:id==="joker-fortune-teller"?1+n(context.propsUsed)*.1:id==="joker-constellation"?1+n(context.astrologyUses)*.1:id==="joker-diamond-joker"?1+n(context.stoneCardsInDeck)*.5:id==="joker-killer-rare"?1+n(context.cardsDestroyedTotal)*.25:1);
-    add(id,key,current,value,"X Mult",explanation);
+    const projected=n(projectedStates[id]?.[key],current);
+    add(id,key,current,projected,"X Mult",explanation);
   }
   if(ids.has("joker-popcorn")){
     const current=read("joker-popcorn","currentMult",15);
@@ -211,7 +214,7 @@ export function projectScaling(lineup,catalog,context,forecastInput={},runState=
   if(ids.has("joker-big-eater")&&ids.has("joker-gros-michel"))warnings.push("Big Eater and Gros Michel are both owned. The source says Big Eater eats Gros Michel at round end; update the run after that trigger because this planner does not automatically advance that event.");
   return {
     details,warnings,brokenIds,
-    projectedStates:forecastJokerStates(states,forecast,runState.stage||"1-1",context),
+    projectedStates,
     projectedLineup:lineup.filter(slot=>!brokenIds.includes(slot.cardId)),
     remainingRounds,refrigerator
   };
@@ -279,6 +282,7 @@ function routeCandidate({selected,replaceSlot,owned,runState,scenario,catalog,se
   projectedContext.cardsAddedToDeck+=i(forecastInput.cardsAdded);
   projectedContext.cardsDestroyedTotal+=i(forecastInput.cardsDestroyed);
   projectedContext.cardsDiscardedTotal+=i(forecastInput.discards);
+  projectedContext.deckSize=Math.max(1,projectedContext.deckSize+i(forecastInput.cardsAdded)-i(forecastInput.cardsDestroyed));
   const future=evaluateLineup(scaling.projectedLineup,catalog,scenario,projectedContext);
   const reserve=getPlanningReserve(runState);
   const actions=[];
