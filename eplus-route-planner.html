@@ -99,6 +99,14 @@
           <input id="deckImportFile" type="file" accept="application/json,.json" hidden>
         </div>
         <p class="deck-note">The standard deck button creates 13 ranks × 4 suits. Use it only if that matches the deck you are modeling. You can import a corrected JSON snapshot at any time.</p>
+        <div class="deck-history-counters">
+          <p class="eyebrow">HISTORICAL RUN COUNTERS</p>
+          <p class="deck-note">When confirming a deck snapshot midway through a run, enter cards already added or destroyed earlier in that run. Leave zero for a fresh run.</p>
+          <div class="fields two">
+            <label class="field"><span>CARDS ADDED BEFORE THIS SNAPSHOT</span><input id="deckHistoricalAdded" type="number" min="0" step="1" value="0"></label>
+            <label class="field"><span>CARDS DESTROYED BEFORE THIS SNAPSHOT</span><input id="deckHistoricalDestroyed" type="number" min="0" step="1" value="0"></label>
+          </div>
+        </div>
 
         <div class="deck-workspace">
           <div class="deck-subpanel">
