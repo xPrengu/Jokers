@@ -1,5 +1,5 @@
 import { evaluateHand, getSupportedJokerIds } from "./scoring-engine.mjs";
-import { getDeckMetrics, DECK_STATE_KEY } from "./deck-evolution.mjs";
+import { getDeckMetrics, reconcileScenarioWithDeck, DECK_STATE_KEY } from "./deck-evolution.mjs";
 
 export const RUN_STORAGE_KEY = "jokermtt-builder-run-v1";
 export const SCENARIO_STORAGE_KEY = "jokermtt-strategy-scenario-v1";
@@ -466,15 +466,21 @@ export function buildEPlusRoutePlan({
   const cards=Array.isArray(catalog)?catalog:[];
   const byId=new Map(cards.map(card=>[card.id,card]));
   const deckMetrics=deckState?.initialized?getDeckMetrics(deckState):null;
-  const routeSettings=deckMetrics?{
+  const routeSettings={
     ...settings,
-    fullDeckSize:deckMetrics.fullDeckSize,
-    stoneCardsInDeck:deckMetrics.stoneCardsInDeck,
-    enhancedCardsInDeck:deckMetrics.enhancedCardsInDeck,
-    cardsAddedCurrent:deckMetrics.cardsAddedCurrent,
-    cardsDestroyedCurrent:deckMetrics.cardsDestroyedCurrent,
-    handLevels:deckMetrics.handLevels
-  }:settings;
+    ...(deckMetrics?.complete?{
+      fullDeckSize:deckMetrics.fullDeckSize,
+      stoneCardsInDeck:deckMetrics.stoneCardsInDeck,
+      enhancedCardsInDeck:deckMetrics.enhancedCardsInDeck,
+      cardsAddedCurrent:deckMetrics.cardsAddedCurrent,
+      cardsDestroyedCurrent:deckMetrics.cardsDestroyedCurrent
+    }:{}),
+    handLevels:{...(settings.handLevels||{}),...(deckMetrics?.handLevels||{})}
+  };
+  const deckSync=deckState?.initialized
+    ?reconcileScenarioWithDeck(scenario,deckState)
+    :{scenario,matched:0,missing:[],complete:false};
+  const routeScenario=deckSync.complete&&deckSync.missing.length?null:deckSync.scenario;
   const owned=getCurrentLineup(runState);
   const actual=owned.map(slot=>({...slot,card:byId.get(slot.cardId)||null}));
   const options=knownOptions(runState,byId,owned);
@@ -482,8 +488,8 @@ export function buildEPlusRoutePlan({
   const sellable=actual.filter(slot=>slot.card&&slot.edition!=="Negative")
     .map(slot=>({...slot,value:strategicFit(slot.card,owned.filter(item=>item.slotIndex!==slot.slotIndex),byId,runState).score}))
     .sort((a,b)=>a.value-b.value);
-  const nowContext=currentContext(runState,scenario,routeSettings,n(runState.money));
-  const base=evaluateLineup(owned,cards,scenario,nowContext);
+  const nowContext=currentContext(runState,routeScenario,routeSettings,n(runState.money));
+  const base=evaluateLineup(owned,cards,routeScenario,nowContext);
   const baseScore=base.complete?base.score:null;
   const forecast={...DEFAULT_FORECAST,...forecastInput};
   const candidates=[];
@@ -491,17 +497,17 @@ export function buildEPlusRoutePlan({
     if(selected.filter(item=>item.source==="milestone").length>1)continue;
     const shortage=Math.max(0,selected.length-freeSlots);
     if(shortage===0){
-      const row=routeCandidate({selected,replaceSlot:null,owned,runState,scenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+      const row=routeCandidate({selected,replaceSlot:null,owned,runState,scenario:routeScenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
       if(row)candidates.push(row);
     }else if(shortage===1){
       for(const slot of sellable){
-        const row=routeCandidate({selected,replaceSlot:slot,owned,runState,scenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+        const row=routeCandidate({selected,replaceSlot:slot,owned,runState,scenario:routeScenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
         if(row)candidates.push(row);
       }
     }
   }
   if(!candidates.some(row=>row.actions.length===1&&row.actions[0].type==="save")){
-    const baseline=routeCandidate({selected:[],replaceSlot:null,owned,runState,scenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+    const baseline=routeCandidate({selected:[],replaceSlot:null,owned,runState,scenario:routeScenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
     if(baseline)candidates.push(baseline);
   }
   const unique=new Map();
@@ -510,7 +516,7 @@ export function buildEPlusRoutePlan({
     if(!unique.has(key))unique.set(key,row);
   }
   let ranked=[...unique.values()].sort((a,b)=>compareRoutes(a,b,requiredScore,ePlusTarget));
-  for(const route of ranked.slice(0,12))refineRouteOrder(route,runState,scenario,cards,routeSettings,forecast);
+  for(const route of ranked.slice(0,12))refineRouteOrder(route,runState,routeScenario,cards,routeSettings,forecast);
   ranked.sort((a,b)=>compareRoutes(a,b,requiredScore,ePlusTarget));
   const supported=new Set(getSupportedJokerIds());
   const unsupported=actual.filter(row=>row.card&&!supported.has(row.cardId))
@@ -519,13 +525,15 @@ export function buildEPlusRoutePlan({
   const packs=packAdvice(runState,byId,owned);
   const inventory=getInventoryCounts(runState);
   const warnings=[];
-  if(!scenario?.playedCards?.length)warnings.push("No scoring hand is saved. Route comparisons can use card fit and economy only; exact damage and blind survival cannot be calculated.");
+  if(!routeScenario?.playedCards?.length)warnings.push(deckSync.complete&&deckSync.missing.length
+    ?"One or more cards in the saved scoring hand are missing from the complete deck snapshot. Damage calculations are blocked until the deck or hand is corrected."
+    :"No scoring hand is saved. Route comparisons can use card fit and economy only; exact damage and blind survival cannot be calculated.");
   else if(!base.complete)warnings.push(...(base.blockers||[]));
   if(unsupported.length)warnings.push("The current Joker lineup includes effects without verified scoring adapters. Final damage is withheld rather than guessed.");
   if(requiredScore===null)warnings.push("Enter the visible next-blind score requirement to test immediate survival.");
   if(ePlusTarget===null)warnings.push("Enter your E+ benchmark to test the projected future hand.");
   if(packs.unknown.length)warnings.push("Sealed pack contents and reroll outcomes are unknown; they are not assigned invented values.");
-  if(!deckMetrics)warnings.push("No full deck snapshot is initialized. The planner is using the manual full-deck counters; initialize or import the Deck Evolution model to calculate deck mutations.");
+  if(!deckMetrics?.complete)warnings.push("The Deck Evolution model is not a verified full-deck snapshot. Manual full-deck counters remain authoritative for Stone/Joker and enhanced-card calculations.");
   if(deckMetrics?.unmodeledSeals)warnings.push(deckMetrics.unmodeledSeals+" Blue/Purple seal card(s) are recorded. Their Astrology/Prop creation triggers are not yet simulated by the scoring engine.");
   return {
     generatedAt:new Date().toISOString(),runNumber:i(runState.runNumber,1),
@@ -538,7 +546,8 @@ export function buildEPlusRoutePlan({
     remainingRounds:Math.max(0,36-stageOrdinal(runState.stage||"1-1")),
     owned:actual.map(row=>({id:row.cardId,name:row.card?.name||row.cardId,edition:row.edition,slotIndex:row.slotIndex})),
     freeSlots,propsAvailable:inventory.propsAvailable,ghostsAvailable:inventory.ghostsAvailable,
-    deckModel:deckMetrics?{...deckMetrics,initialized:true,stateKey:DECK_STATE_KEY}:null,
+    deckModel:deckMetrics?{...deckMetrics,stateKey:DECK_STATE_KEY}:null,
+    deckSync:{matched:deckSync.matched,missing:deckSync.missing,complete:deckSync.complete},
     scaling:scaling.details,scalingWarnings:scaling.warnings,
     milestones:milestoneTimeline(runState.stage||"1-1"),
     nextMilestone:milestoneTimeline(runState.stage||"1-1").find(item=>item.status==="upcoming")||null,
