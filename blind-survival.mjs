@@ -1,0 +1,205 @@
+import { evaluateHand } from "./scoring-engine.mjs";
+import { getDeckMetrics, normalizeDeckState } from "./deck-evolution.mjs";
+
+const MAX_TRIALS=2000;
+const MAX_HANDS=10;
+const MAX_DISCARDS=5;
+
+export function simulateBlindSurvival(input={}){
+  const state=normalizeDeckState(input.deckState);
+  const metrics=getDeckMetrics(state);
+  const blockers=[];
+  const warnings=[
+    "This is a Monte Carlo estimate, not a guarantee. Results depend on the current deck snapshot and entered run state.",
+    "The simulator greedily plays the highest-scoring supported hand, keeps unplayed cards, and refills from the remaining deck.",
+    "Only the selected first-hand discard is modeled. Later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated."
+  ];
+  if(!metrics.complete)blockers.push("Confirm a complete Deck Evolution snapshot before running blind survival.");
+  const ids=Array.isArray(input.currentHandIds)?input.currentHandIds.map(String):[];
+  const unique=[...new Set(ids)];
+  if(unique.length!==ids.length)blockers.push("Current hand contains duplicate card selections.");
+  if(unique.length<1||unique.length>8)blockers.push("Select between 1 and 8 cards in your current hand.");
+  const byId=new Map(state.cards.map(card=>[card.instanceId,card]));
+  const currentHand=unique.map(id=>byId.get(id));
+  if(currentHand.some(card=>!card))blockers.push("One or more selected current-hand cards are missing from the deck snapshot.");
+  const discardIds=Array.isArray(input.discardIds)?input.discardIds.map(String):[];
+  if(new Set(discardIds).size!==discardIds.length)blockers.push("Discard selection contains duplicate cards.");
+  if(discardIds.some(id=>!unique.includes(id)))blockers.push("Every discard target must also be selected in the current hand.");
+  const discardLimit=clampInt(input.discardsRemaining,0,MAX_DISCARDS,3);
+  if(discardIds.length>discardLimit)blockers.push("Selected discards exceed the remaining discard count.");
+  const handsRemaining=clampInt(input.handsRemaining,1,MAX_HANDS,4);
+  const trials=clampInt(input.trials,25,MAX_TRIALS,250);
+  const target=Number(input.blindTarget);
+  if(!Number.isFinite(target)||target<=0)blockers.push("Enter a valid next-Blind score requirement greater than zero.");
+  const jokers=Array.isArray(input.jokers)?input.jokers:[];
+  const catalog=Array.isArray(input.catalog)?input.catalog:[];
+  const context=input.context&&typeof input.context==="object"?input.context:{};
+  if(blockers.length)return blocked(blockers,warnings);
+
+  const drawPool=state.cards.filter(card=>!unique.includes(card.instanceId));
+  if(drawPool.length===0)blockers.push("No cards remain in the draw pile after accounting for the current hand.");
+  if(blockers.length)return blocked(blockers,warnings);
+  const baseSeed=Number.isFinite(Number(input.seed))?Math.floor(Number(input.seed)):1;
+  const common={
+    jokers,catalog,
+    context:{
+      ...context,
+      deckSize:metrics.fullDeckSize,
+      stoneCardsInDeck:metrics.stoneCardsInDeck,
+      enhancedCardsInDeck:metrics.enhancedCardsInDeck,
+      cardsAddedToDeck:metrics.cardsAddedCurrent,
+      cardsDestroyedTotal:metrics.cardsDestroyedCurrent,
+      handLevels:{...(context.handLevels||{}),...metrics.handLevels}
+    }
+  };
+  const keep=runBatch({state,currentHand,discardIds:[],drawPool,common,target,handsRemaining,trials,seed:baseSeed});
+  const selected=discardIds.length
+    ?runBatch({state,currentHand,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed+7919})
+    :null;
+  if(!keep.complete||selected&&!selected.complete){
+    return blocked([...new Set([...(keep.blockers||[]),...(selected?.blockers||[])])],warnings);
+  }
+  const recommended=selected&&(
+    selected.clearProbability>keep.clearProbability+0.0001||
+    (Math.abs(selected.clearProbability-keep.clearProbability)<=0.0001&&selected.averageTotalScore>keep.averageTotalScore)
+  )?"selected-discard":"keep";
+  return {
+    complete:true,
+    target,
+    handsRemaining,
+    discardsRemaining:discardLimit,
+    trials,
+    deckSize:metrics.fullDeckSize,
+    currentHandSize:currentHand.length,
+    selectedDiscardCount:discardIds.length,
+    keep,
+    selected,
+    recommendation:recommended,
+    recommendationReason:recommended==="selected-discard"
+      ?"The selected discard improved the simulated blind-clear probability, or tied it with a higher average total score."
+      :"Keeping the current hand performed at least as well as the selected discard in this simulation.",
+    warnings
+  };
+}
+
+function runBatch({currentHand,discardIds,drawPool,common,target,handsRemaining,trials,seed}){
+  const totals=[];
+  const handScores=Array.from({length:handsRemaining},()=>[]);
+  const handTypes={};
+  const blockers=[];
+  let cleared=0,invalid=0;
+  for(let trial=0;trial<trials;trial++){
+    const rng=mulberry32(seed+trial*104729);
+    const pile=drawPool.slice();
+    shuffle(pile,rng);
+    const discarded=new Set(discardIds);
+    let hand=currentHand.filter(card=>!discarded.has(card.instanceId)).map(cloneCard);
+    const draw=(count)=>{
+      for(let i=0;i<count&&pile.length;i++)hand.push(cloneCard(pile.pop()));
+    };
+    draw(Math.max(0,currentHand.length-hand.length));
+    let total=0,valid=true;
+    for(let turn=0;turn<handsRemaining&&hand.length;turn++){
+      const result=bestPlay(hand,{
+        ...common,
+        context:{
+          ...common.context,
+          handNumberInRound:Math.max(1,Number(common.context.handNumberInRound)||1)+turn,
+          isFinalHandOfRound:Boolean(common.context.isFinalHandOfRound)||turn===handsRemaining-1
+        }
+      },seed+trial*104729+turn*15485863);
+      if(!result.complete){
+        valid=false;
+        blockers.push(...result.blockers);
+        break;
+      }
+      total+=result.score;
+      handScores[turn].push(result.score);
+      handTypes[result.hand.type]=(handTypes[result.hand.type]||0)+1;
+      const used=new Set(result.playedCards.map(card=>card.instanceId));
+      hand=hand.filter(card=>!used.has(card.instanceId));
+      draw(Math.max(0,currentHand.length-hand.length));
+    }
+    if(!valid){invalid++;continue;}
+    totals.push(total);
+    if(total>=target)cleared++;
+  }
+  if(invalid>0)return {complete:false,blockers:[...new Set(blockers)].slice(0,12)};
+  const sorted=totals.slice().sort((a,b)=>a-b);
+  return {
+    complete:true,
+    clearProbability:trials?cleared/trials:0,
+    clearedTrials:cleared,
+    averageTotalScore:mean(totals),
+    medianTotalScore:quantile(sorted,.5),
+    p10TotalScore:quantile(sorted,.1),
+    p90TotalScore:quantile(sorted,.9),
+    averageScorePerHand:handScores.map(scores=>mean(scores)),
+    handTypeCounts:handTypes,
+    sampleTotals:totals.slice(0,Math.min(30,totals.length))
+  };
+}
+
+function bestPlay(hand,input,seed){
+  const maxPlay=input.jokers.some(slot=>slot?.cardId==="joker-hat-trick")?3:5;
+  const size=Math.min(maxPlay,hand.length);
+  if(size<1)return {complete:false,blockers:["No cards are available to play."]};
+  const groups=combinations(hand,size);
+  let best=null;
+  const blockers=[];
+  for(let index=0;index<groups.length;index++){
+    const playedCards=groups[index];
+    const result=evaluateHand({
+      ...input,
+      playedCards,
+      heldCards:hand.filter(card=>!playedCards.some(played=>played.instanceId===card.instanceId)),
+      rng:mulberry32(seed+index*8191)
+    });
+    if(!result.complete){blockers.push(...(result.blockers||[]));continue;}
+    if(!best||result.score>best.score){
+      best={complete:true,score:result.score,hand:result.hand,playedCards};
+    }
+  }
+  return best||{complete:false,blockers:[...new Set(blockers)].slice(0,12)};
+}
+
+function combinations(items,size){
+  const result=[];
+  const walk=(start,chosen)=>{
+    if(chosen.length===size){result.push(chosen.slice());return;}
+    for(let i=start;i<=items.length-(size-chosen.length);i++){
+      chosen.push(items[i]);walk(i+1,chosen);chosen.pop();
+    }
+  };
+  walk(0,[]);
+  return result;
+}
+function cloneCard(card){return {...card};}
+function shuffle(items,rng){
+  for(let i=items.length-1;i>0;i--){
+    const j=Math.floor(rng()*(i+1));
+    [items[i],items[j]]=[items[j],items[i]];
+  }
+}
+function mulberry32(seed){
+  let value=(Number(seed)||1)>>>0;
+  return function(){
+    value+=0x6D2B79F5;
+    let t=value;
+    t=Math.imul(t^(t>>>15),t|1);
+    t^=t+Math.imul(t^(t>>>7),t|61);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function mean(values){return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:0;}
+function quantile(sorted,q){
+  if(!sorted.length)return 0;
+  return sorted[Math.min(sorted.length-1,Math.max(0,Math.floor((sorted.length-1)*q)))];
+}
+function clampInt(value,min,max,fallback){
+  const number=Number(value);
+  return Number.isFinite(number)?Math.min(max,Math.max(min,Math.floor(number))):fallback;
+}
+function blocked(blockers,warnings){
+  return {complete:false,clearProbability:null,averageTotalScore:null,blockers:[...new Set(blockers)],warnings};
+}
