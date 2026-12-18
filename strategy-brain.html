@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c10">
+  <meta name="description" content="Search JokerMTT Joker lineups for the highest-scoring verified build for an entered hand.">
+  <title>Strategy Brain — JokerMTT Strategy Lab</title>
+  <link rel="stylesheet" href="./strategy-brain.css?v=1">
+  <script type="module" src="./strategy-brain.js?v=1"></script>
+</head>
+<body>
+  <div class="brain-shell">
+    <aside class="brain-sidebar">
+      <a class="brain-brand" href="./index.html"><span class="brand-mark">J</span><span><strong>JOKERMTT</strong><small>STRATEGY LAB</small></span></a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <a href="./index.html"><span>◈</span> Overview</a>
+        <a href="./build-lab.html"><span>▦</span> Build Laboratory</a>
+        <a href="./scoring-simulator.html"><span>⌁</span> Scoring Simulator</a>
+        <a class="active" href="./strategy-brain.html" aria-current="page"><span>✣</span> Strategy Brain</a>
+        <a href="./index.html#card-library"><span>♧</span> Card Library</a>
+      </nav>
+      <div class="sidebar-status"><span class="eyebrow">SEARCH ENGINE</span><strong><i></i> Local calculation</strong><p>Runs in a background worker. No paid API or cloud compute required.</p></div>
+    </aside>
+
+    <main class="brain-main">
+      <header class="brain-header">
+        <div>
+          <p class="eyebrow">WORKSPACE / STRATEGY BRAIN</p>
+          <h1>Find the strongest Joker lineup</h1>
+          <p class="page-subtitle">Compare candidate Joker combinations against one exact entered hand and run state.</p>
+        </div>
+        <div class="header-actions">
+          <a class="btn btn-quiet" href="./scoring-simulator.html">Edit hand scenario</a>
+          <a class="btn btn-quiet" href="./build-lab.html">Edit build</a>
+        </div>
+      </header>
+
+      <section class="engine-banner">
+        <div class="engine-icon">✣</div>
+        <div><strong>Bounded exhaustive search</strong><p>Enumerates Joker compositions from a hand-relevant shortlist, then refines order for the highest-ranked lineups. For up to five slots it tests every order on those finalists; larger lineups compare canonical and reverse orders. Unsupported effects are excluded.</p></div>
+        <span class="engine-version">UP TO 1M</span>
+      </section>
+
+      <section class="panel scenario-panel">
+        <div class="section-heading">
+          <div><p class="eyebrow">SCORING SCENARIO</p><h2>Your entered hand</h2><p class="hint">This is read from the Scoring Simulator. The search will not modify the saved build or run.</p></div>
+          <span class="pill" id="scenarioStatus">Loading scenario…</span>
+        </div>
+        <div class="scenario-summary" id="scenarioSummary">
+          <div class="empty-state">Open Scoring Simulator and choose the cards to evaluate.</div>
+        </div>
+        <div class="scenario-footer">
+          <span id="runContextSummary">Run context not loaded.</span>
+          <a href="./scoring-simulator.html">Change hand and run context →</a>
+        </div>
+      </section>
+
+      <section class="panel search-panel">
+        <div class="section-heading"><div><p class="eyebrow">SEARCH CONFIGURATION</p><h2>Define the search size</h2><p class="hint">The candidate shortlist keeps the search practical on Android and desktop browsers.</p></div></div>
+        <div class="search-controls">
+          <label class="field"><span>JOKER SLOTS</span><select id="slotCount"><option value="3">3 slots</option><option value="4">4 slots</option><option value="5" selected>5 slots</option><option value="6">6 slots</option><option value="7">7 slots</option><option value="8">8 slots</option></select></label>
+          <label class="field"><span>MAX LINEUPS TO EVALUATE</span><select id="searchBudget">
+            <option value="10000">10,000</option><option value="50000">50,000</option><option value="100000" selected>100,000</option><option value="250000">250,000</option><option value="500000">500,000</option><option value="1000000">1,000,000</option>
+          </select></label>
+          <label class="field"><span>RESULTS TO KEEP</span><select id="resultCount"><option value="5">Top 5</option><option value="10" selected>Top 10</option><option value="20">Top 20</option></select></label>
+          <div class="search-actions"><button class="btn btn-primary" id="startSearch" type="button" disabled>Search lineups</button><button class="btn btn-danger" id="stopSearch" type="button" disabled>Stop</button></div>
+        </div>
+        <div class="candidate-summary" id="candidateSummary"><span class="candidate-dot"></span><span>Candidate pool will be prepared from the active Joker catalog.</span></div>
+        <div class="progress-wrap" id="progressWrap" hidden>
+          <div class="progress-label"><strong id="progressTitle">Preparing search…</strong><span id="progressPercent">0%</span></div>
+          <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+          <div class="progress-meta"><span id="progressCount">0 lineups evaluated</span><span id="progressTime">0s</span></div>
+        </div>
+      </section>
+
+      <section class="panel results-panel" id="resultsPanel">
+        <div class="empty-results"><div class="empty-symbol">✣</div><div><h2>Waiting for a scoring scenario</h2><p>Enter your played and held cards in Scoring Simulator, then return here to search candidate builds.</p><a class="btn btn-outline" href="./scoring-simulator.html">Open Scoring Simulator</a></div></div>
+      </section>
+
+      <section class="panel limitations-panel">
+        <div class="section-heading"><div><p class="eyebrow">SEARCH BOUNDARIES</p><h2>What the Brain is comparing</h2></div></div>
+        <div class="limit-grid">
+          <div><strong>Included</strong><p>Verified hand scoring, card editions and enhancements, selected run counters, Joker effects, and Joker order for the entered hand.</p></div>
+          <div><strong>Shortlisted pool</strong><p>Up to 43 supported scoring Jokers are selected by single-card performance plus key synergy enablers. The page reports the cards tested and skipped.</p></div>
+          <div><strong>Not yet modeled</strong><p>Full multi-round survival, shop odds, money paths, future card draws, unknown Joker rules, and every possible deck mutation.</p></div>
+        </div>
+      </section>
+      <footer class="brain-footer">JOKERMTT STRATEGY LAB · LOCAL-FIRST COMBINATION SEARCH</footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
