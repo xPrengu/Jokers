@@ -475,7 +475,7 @@ export function buildEPlusRoutePlan({
       cardsAddedCurrent:deckMetrics.cardsAddedCurrent,
       cardsDestroyedCurrent:deckMetrics.cardsDestroyedCurrent
     }:{}),
-    handLevels:{...(settings.handLevels||{}),...(deckMetrics?.handLevels||{})}
+    handLevels:{...(settings.handLevels||{}),...(deckState?.handLevels||{})}
   };
   const deckSync=deckState?.initialized
     ?reconcileScenarioWithDeck(scenario,deckState)
