@@ -28,6 +28,43 @@ test("blind survival estimates a valid score distribution over multiple hands",(
  assert.equal(result.keep.averageScorePerHand.length,2);
  assert.ok(result.keep.averageTotalScore>0);
 });
+test("the adaptive planner evaluates decisions across every remaining hand",()=>{
+ const result=simulateBlindSurvival(input({handsRemaining:4,trials:25,discardsRemaining:3}));
+ assert.equal(result.complete,true);
+ assert.equal(result.keep.averageHandsPlayed,4);
+ assert.equal(result.keep.averageDiscardsUsed,0);
+ assert.equal(result.suggested.averageHandsPlayed,4);
+ assert.ok(result.suggested.averageDiscardsUsed>=0);
+ assert.ok(result.suggested.averageDiscardsRemaining>=0);
+ assert.ok(result.decisionModel.estimatedScoreEvaluations<=750000);
+});
+test("manual first-hand discard respects the total discard allowance",()=>{
+ const result=simulateBlindSurvival(input({
+  discardIds:[firstEight[0]],discardsRemaining:1,handsRemaining:3,trials:25
+ }));
+ assert.equal(result.complete,true);
+ assert.ok(result.selected);
+ assert.equal(result.selected.averageHandsPlayed,3);
+ assert.equal(result.selected.averageDiscardsUsed,1);
+ assert.ok(result.selected.averageDiscardsRemaining<=0.000001);
+});
+test("draw pile recycles played cards when the run needs more draws than the initial pile",()=>{
+ const result=simulateBlindSurvival(input({
+  handsRemaining:10,discardsRemaining:0,trials:25
+ }));
+ assert.equal(result.complete,true);
+ assert.equal(result.keep.averageHandsPlayed,10);
+ assert.ok(Number.isFinite(result.keep.averageTotalScore));
+});
+test("Hat Trick hand-size restriction is respected in multi-hand play decisions",()=>{
+ const result=simulateBlindSurvival(input({
+  jokers:[{cardId:"joker-hat-trick",edition:"Base"}],
+  catalog:[{id:"joker-hat-trick",name:"Hat Trick",type:"Joker",rarity:"Uncommon",description:"Sets hand size to 3."}],
+  handsRemaining:3,trials:25
+ }));
+ assert.equal(result.complete,true);
+ assert.ok(result.suggested.averageCardsPlayedPerHand<=3);
+});
 test("selected discards are compared against keeping the current hand",()=>{
  const result=simulateBlindSurvival(input({
   discardIds:[firstEight[0],firstEight[1]],discardsRemaining:2
