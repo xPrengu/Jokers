@@ -3,8 +3,10 @@ import {
   buildEPlusRoutePlan,createRouteSettings,parseOptionalScore,getPlanningReserve,stageOrdinal
 } from "./eplus-route-engine.mjs";
 import {
-  DECK_STATE_KEY,createEmptyDeckState,createStandardDeckState,normalizeDeckState,
-  getDeckMetrics,addDeckCard,removeDeckCard,previewConsumable,exportDeckSnapshot,importDeckSnapshot
+  DECK_STATE_KEY,DECK_RANKS,DECK_SUITS,DECK_ENHANCEMENTS,DECK_EDITIONS,DECK_SEALS,
+  createEmptyDeckState,createStandardDeckState,normalizeDeckState,getDeckMetrics,
+  addDeckCard,updateDeckCard,markDeckSnapshotComplete,removeDeckCard,
+  previewConsumable,exportDeckSnapshot,importDeckSnapshot
 } from "./deck-evolution.mjs";
 
 const $=selector=>document.querySelector(selector);
@@ -173,10 +175,21 @@ function renderDeck(){
       if(card.enhancement!=="Base")tags.push('<span class="deck-card-tag enhanced">'+esc(card.enhancement)+(card.enhancement==="Beast Tamer"?" Lv"+card.level:"")+'</span>');
       if(card.edition!=="Base")tags.push('<span class="deck-card-tag">'+esc(card.edition)+'</span>');
       if(card.seal!=="None")tags.push('<span class="deck-card-tag">'+esc(card.seal)+" Seal"+'</span>');
+      const optionList=(values,current,field)=>values.map(value=>'<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>'+esc(value||"None")+'</option>').join("");
+      const rankOptions='<option value="">No rank</option>'+optionList(DECK_RANKS,card.rank,"rank");
+      const suitOptions='<option value="">No suit</option>'+optionList(DECK_SUITS,card.suit,"suit");
       return '<div class="deck-card-row">'+
         '<input type="checkbox" data-deck-target="'+esc(card.instanceId)+'" aria-label="Select '+esc(deckCardLabel(card))+'">'+
         '<div class="deck-card-main"><strong>'+esc(deckCardLabel(card))+'</strong><small>Card '+(index+1)+' · '+esc(card.instanceId)+'</small></div>'+
         '<div class="deck-card-tags">'+(tags.join("")||'<span class="deck-card-tag">Base</span>')+'</div>'+
+        '<details class="deck-card-edit"><summary>Edit</summary><div class="deck-edit-fields">'+
+          '<label>Rank<select data-deck-edit-field="rank">'+rankOptions+'</select></label>'+
+          '<label>Suit<select data-deck-edit-field="suit">'+suitOptions+'</select></label>'+
+          '<label>Enhancement<select data-deck-edit-field="enhancement">'+optionList(DECK_ENHANCEMENTS,card.enhancement)+'</select></label>'+
+          '<label>Edition<select data-deck-edit-field="edition">'+optionList(DECK_EDITIONS,card.edition)+'</select></label>'+
+          '<label>Seal<select data-deck-edit-field="seal">'+optionList(DECK_SEALS,card.seal)+'</select></label>'+
+          '<button class="tiny-button" type="button" data-save-deck-card="'+esc(card.instanceId)+'">Save</button>'+
+        '</div></details>'+
         '<button class="tiny-button" type="button" data-remove-deck-card="'+esc(card.instanceId)+'">Remove</button>'+
         '</div>';
     }).join("");
@@ -197,6 +210,14 @@ function showDeckOperation(message,kind=""){
   const node=$("#deckOperationResult");
   node.className="deck-operation-result"+(kind?" "+kind:"");
   node.textContent=message;
+}
+function confirmFullDeck(){
+  try{
+    deckState=markDeckSnapshotComplete(deckState);
+    persistDeck();renderDeck();fillInputs();
+    showDeckOperation("Confirmed that all "+deckState.cards.length+" current playing cards are in this snapshot. Historical added/destroyed counters were reset; enter those manually if required.","success");
+    if(runState)calculate();
+  }catch(error){showDeckOperation(error.message,"warning");}
 }
 function initializeStandardDeck(){
   if(deckState.initialized&&deckState.cards.length&&!confirm("Replace the current modeled deck with a fresh standard 52-card deck? This only changes the Deck Evolution snapshot."))return;
@@ -226,7 +247,8 @@ function simulateDeckConsumable(){
   const selectedIds=$("#deckCardList [data-deck-target]:checked").map(node=>node.dataset.deckTarget);
   try{
     const result=previewConsumable(item.cardId,selectedIds,deckState,{
-      inventoryIndex,money:runState.money,owned:runState.owned
+      inventoryIndex,money:runState.money,owned:runState.owned,
+      handLevels:scenario?.context?.handLevels||settings?.handLevels||{}
     });
     if(!result.supported)return showDeckOperation(result.reason,"warning");
     deckState=result.deckState;
@@ -261,9 +283,24 @@ function handleDeckCardActions(event){
   const remove=event.target.closest("[data-remove-deck-card]");
   if(remove){
     try{
-      deckState=removeDeckCard(deckState,remove.dataset.removeDeckCard);
+      const countAsDestroyed=confirm("Was this card actually destroyed in the game? OK counts it as a destruction; Cancel removes it from the model as a correction only.");
+      deckState=removeDeckCard(deckState,remove.dataset.removeDeckCard,{countAsDestroyed});
       persistDeck();renderDeck();fillInputs();
       showDeckOperation("Removed the card from the modeled deck and incremented the modeled destruction counter. Check that this matches the actual in-game event.","success");
+      if(runState)calculate();
+    }catch(error){showDeckOperation(error.message,"warning");}
+  }
+  const save=event.target.closest("[data-save-deck-card]");
+  if(save){
+    const details=save.closest(".deck-card-edit");
+    const value=field=>details.querySelector('[data-deck-edit-field="'+field+'"]').value||null;
+    try{
+      deckState=updateDeckCard(deckState,save.dataset.saveDeckCard,{
+        rank:value("rank"),suit:value("suit"),enhancement:value("enhancement"),
+        edition:value("edition"),seal:value("seal")
+      });
+      persistDeck();renderDeck();fillInputs();
+      showDeckOperation("Updated the modeled card without changing the in-game added/destroyed counters.","success");
       if(runState)calculate();
     }catch(error){showDeckOperation(error.message,"warning");}
   }
@@ -437,6 +474,7 @@ function refreshRun(){
 }
 function bind(){
   $("#initializeDeck").addEventListener("click",initializeStandardDeck);
+  $("#confirmFullDeck").addEventListener("click",confirmFullDeck);
   $("#addDeckCard").addEventListener("click",addManualDeckCard);
   $("#simulateConsumable").addEventListener("click",simulateDeckConsumable);
   $("#exportDeck").addEventListener("click",exportDeck);
