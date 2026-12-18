@@ -65,7 +65,7 @@ function readCardRows(container){
       seal:get("seal").value||"None",
       faceDown:get("faceDown").checked,
       debuffed:get("debuffed").checked,
-      level:get("level")?Number(get("level").value):1
+      level:Number(get("level").value||1)
     };
   });
 }
@@ -208,6 +208,12 @@ function bindEvents(){
   document.body.addEventListener("click",event=>{
     const remove=event.target.closest("[data-remove-card]");
     if(remove){remove.closest("[data-card-row]").remove();updateCounts();}
+  });
+  document.body.addEventListener("change",event=>{
+    if(!event.target.matches('[data-field="enhancement"]'))return;
+    const row=event.target.closest("[data-card-row]");
+    const level=row?.querySelector(".level-field");
+    if(level)level.hidden=event.target.value!=="Beast Tamer";
   });
   $("#simulate").addEventListener("click",simulate);
   $("#resetScenario").addEventListener("click",resetScenario);
