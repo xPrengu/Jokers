@@ -145,4 +145,4 @@ Run all tests with Node.js 20 or later:
 node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs tests/deck-evolution.test.mjs tests/blind-survival.test.mjs
 \`\`\`
 
-GitHub Actions checks the module syntax and runs all four test suites.
+GitHub Actions checks the module syntax and runs the Build Laboratory, scoring, Strategy Brain, route-planner, Deck Evolution and Blind Survival test suites.
