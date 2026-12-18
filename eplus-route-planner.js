@@ -146,6 +146,16 @@ function renderRouteCard(route,index){
     const card=catalog.find(item=>item.id===slot.cardId);
     return '<span class="lineup-card">'+(i+1)+". "+esc(card?.name||slot.cardId)+'<em>'+esc(slot.edition||"Base")+'</em></span>';
   }).join("");
+  const projectedIds=(route.projectedLineup||route.lineup).map(slot=>slot.cardId+"@"+(slot.edition||"Base")).join("|");
+  const currentIds=route.lineup.map(slot=>slot.cardId+"@"+(slot.edition||"Base")).join("|");
+  const projectedLineupChanged=projectedIds!==currentIds;
+  const projectedLineup=projectedLineupChanged
+    ?'<div class="lineup-heading">PROJECTED SURVIVING LINEUP</div><div class="lineup-list">'+(route.projectedLineup||[]).map((slot,i)=>{
+      const card=catalog.find(item=>item.id===slot.cardId);
+      return '<span class="lineup-card">'+(i+1)+". "+esc(card?.name||slot.cardId)+'<em>'+esc(slot.edition||"Base")+'</em></span>';
+    }).join("")+'</div>'
+    :'';
+
   let risk="";
   if(route.risk.length)risk='<ul class="risk-list">'+route.risk.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul>';
   const blockers=route.currentBlockers.length?'<ul class="blockers">'+route.currentBlockers.slice(0,4).map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul>':"";
@@ -160,7 +170,9 @@ function renderRouteCard(route,index){
       '<div class="route-stat money"><span>MONEY AFTER ROUTE</span><strong>'+formatMoney(route.moneyAfter)+'</strong></div>'+
       '<div class="route-stat"><span>NOW SCORE DELTA</span><strong>'+delta+'</strong></div>'+
     '</div>'+
-    '<div class="lineup-heading">RECOMMENDED LEFT-TO-RIGHT JOKER LINEUP</div><div class="lineup-list">'+lineup+'</div>'+risk+blockers+
+    '<div class="lineup-heading">RECOMMENDED LEFT-TO-RIGHT JOKER LINEUP</div><div class="lineup-list">'+lineup+'</div>'+
+    '<p class="field-note">'+esc(route.orderRefinement||"Joker order retained from the current run.")+'</p>'+
+    projectedLineup+risk+blockers+
     (route.projectedWarnings.length?'<details class="risk-list"><summary>Projected warnings</summary><ul>'+route.projectedWarnings.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul></details>':"")+
     '</article>';
 }
