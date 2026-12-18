@@ -179,6 +179,8 @@ function renderDeck(){
       if(card.enhancement!=="Base")tags.push('<span class="deck-card-tag enhanced">'+esc(card.enhancement)+(card.enhancement==="Beast Tamer"?" Lv"+card.level:"")+'</span>');
       if(card.edition!=="Base")tags.push('<span class="deck-card-tag">'+esc(card.edition)+'</span>');
       if(card.seal!=="None")tags.push('<span class="deck-card-tag">'+esc(card.seal)+" Seal"+'</span>');
+      if(card.faceDown)tags.push('<span class="deck-card-tag">Face down</span>');
+      if(card.debuffed)tags.push('<span class="deck-card-tag">Debuffed</span>');
       const optionList=(values,current,field)=>values.map(value=>'<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>'+esc(value||"None")+'</option>').join("");
       const rankOptions='<option value="">No rank</option>'+optionList(DECK_RANKS,card.rank,"rank");
       const suitOptions='<option value="">No suit</option>'+optionList(DECK_SUITS,card.suit,"suit");
