@@ -19,6 +19,7 @@ A zero-cost, static JokerMTT strategy companion. It includes the existing tourna
 - Open **Build Laboratory** from the main navigation to assemble a separate Joker lineup, edit editions and order, search the active Joker/Prop/Ghost catalog, configure hand focus and deck targets, plan consumables, and save/import/export build drafts locally.
 - Open **Scoring Simulator** to calculate a single entered hand using the Build Laboratory Joker order, card enhancements/editions/seals, held cards, hand level, and run counters. The result includes a left-to-right trace, sampled chance outcomes, warnings, and explicit blockers.
 - Send an entered hand to **Strategy Brain** to enumerate up to one million candidate Joker lineups from a hand-focused shortlist, refine left-to-right order for the best candidate builds, compare the saved build, and optionally apply a result to Build Laboratory.
+- Use **E+ Route Planner** to read the live run tracker, compare feasible combinations of visible Joker offers and milestone choices, account for sell-to-buy decisions and cash reserve, project supported Joker scaling, and rank current routes against a player-entered blind target and E+ benchmark. It also ranks opened packs and available Prop/Ghost inventory without inventing sealed-pack odds.
 - The scoring engine is a first verified subset, not full game emulation. Unsupported custom effects or unclear card/seal rules withhold the final score instead of substituting a guessed Balatro effect.
 
 The catalog includes source PDF/page references for visual confirmation. The latest 77-page Joker reference is New.pdf. The 75 current Joker entries are marked active; older entries absent from that reference are retained as retired history and excluded from current pickers. Astrology cards are not cataloged as selectable cards; Prop/Ghost effect descriptions may mention creating one.
@@ -46,12 +47,16 @@ GitHub Actions also checks the JavaScript module syntax and runs these tests on 
 
 The first search phase is a bounded single-hand lineup optimizer, not a multi-round solver. It keeps up to 43 supported, hand-relevant Jokers (including synergy enablers), evaluates up to 1,000,000 Joker compositions, then refines left-to-right order for the leading candidate lineups. For up to five slots it tests all permutations of each refined finalist; for six to eight slots it compares canonical and reverse orders to avoid factorial work on mobile. Unsupported/state-only Jokers and supported Jokers outside the shortlist are reported. Dynamic counters and the entered deck state must be accurate. It preserves saved editions for already-owned Jokers; it does not yet optimize every new Joker edition assignment. See [docs/STRATEGY_BRAIN.md](docs/STRATEGY_BRAIN.md) for the precise shortlist, search limits, and exclusions.
 
+## E+ Route Planner
+
+See [docs/EPLUS_ROUTE_PLANNER.md](docs/EPLUS_ROUTE_PLANNER.md) for its live run data sources, visible-shop subset search, cash reserve logic, scaling forecasts, Prop/Ghost guidance and model limitations. This is the first run-aware planning phase, not an exhaustive 36-stage probability or hand-draw simulator. It reads the existing run tracker and never executes game actions.
+
 ## Scoring engine
 
 See [docs/SCORING_ENGINE.md](docs/SCORING_ENGINE.md) for implemented JokerMTT rules, required inputs, dynamic counter examples, and effects that currently block exact scoring. Run its tests with:
 
 ```sh
-node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs
+node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs
 ```
 
 ## Strategy notes
