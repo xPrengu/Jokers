@@ -44,14 +44,14 @@ GitHub Actions also checks the JavaScript module syntax and runs these tests on 
 
 ## Strategy Brain
 
-The first search phase is a bounded single-hand lineup optimizer, not a multi-round solver. It keeps up to 43 supported, hand-relevant Jokers (including synergy enablers), evaluates up to 1,000,000 Joker compositions, then refines left-to-right order for the leading candidate lineups. For up to five slots it tests all permutations of each refined finalist; for six to eight slots it compares canonical and reverse orders to avoid factorial work on mobile. Unsupported/state-only Jokers and supported Jokers outside the shortlist are reported. Dynamic counters and the entered deck state must be accurate. It preserves saved editions for already-owned Jokers; it does not yet optimize every new Joker edition assignment.
+The first search phase is a bounded single-hand lineup optimizer, not a multi-round solver. It keeps up to 43 supported, hand-relevant Jokers (including synergy enablers), evaluates up to 1,000,000 Joker compositions, then refines left-to-right order for the leading candidate lineups. For up to five slots it tests all permutations of each refined finalist; for six to eight slots it compares canonical and reverse orders to avoid factorial work on mobile. Unsupported/state-only Jokers and supported Jokers outside the shortlist are reported. Dynamic counters and the entered deck state must be accurate. It preserves saved editions for already-owned Jokers; it does not yet optimize every new Joker edition assignment. See [docs/STRATEGY_BRAIN.md](docs/STRATEGY_BRAIN.md) for the precise shortlist, search limits, and exclusions.
 
 ## Scoring engine
 
 See [docs/SCORING_ENGINE.md](docs/SCORING_ENGINE.md) for implemented JokerMTT rules, required inputs, dynamic counter examples, and effects that currently block exact scoring. Run its tests with:
 
 ```sh
-node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs
+node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs
 ```
 
 ## Strategy notes
