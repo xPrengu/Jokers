@@ -105,9 +105,24 @@ export function evaluateHand(input = {}) {
     } else if (!SUPPORTED_JOKERS.has(slot.cardId) && !STATE_ONLY_JOKERS.has(slot.cardId)) {
       blockers.push("Scoring rule not implemented: " + slot.card.name + " (" + slot.cardId + ").");
     }
+    if (!["Base","Foil","Holographic","Polychrome","Negative"].includes(slot.edition)) {
+      blockers.push("Unrecognized Joker edition on " + (slot.card?.name || slot.cardId) + ": " + slot.edition + ".");
+    }
   }
 
   for (const card of [...playedCards,...heldCards]) {
+    if (!["Base","Score","Mult","Lucky","Glass","Steel","Gold","Stone","Wild","Shadow","Quantum","Tump","Beast Tamer","Other"].includes(card.enhancement) && !card.debuffed) {
+      blockers.push(cardLabel(card) + " has an unrecognized enhancement: " + card.enhancement + ".");
+    }
+    if (!["Base","Foil","Holographic","Polychrome","Negative"].includes(card.edition) && !card.debuffed) {
+      blockers.push(cardLabel(card) + " has an unrecognized edition: " + card.edition + ".");
+    }
+    if (card.enhancement !== "Stone" && !Object.prototype.hasOwnProperty.call(RANK_VALUES,card.rank) && !card.debuffed) {
+      blockers.push(cardLabel(card) + " has an unrecognized rank: " + card.rank + ".");
+    }
+    if (!["Stone","Wild"].includes(card.enhancement) && !SUITS.includes(card.suit) && !card.debuffed) {
+      blockers.push(cardLabel(card) + " has an unrecognized suit: " + card.suit + ".");
+    }
     if (card.enhancement === "Tump" && !card.debuffed) {
       blockers.push("Tump Card scoring is not implemented because its exact scoring condition and bonuses are not transcribed in the verified catalog.");
     }
