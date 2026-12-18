@@ -35,7 +35,9 @@ test("selected discards are compared against keeping the current hand",()=>{
  assert.equal(result.complete,true);
  assert.equal(result.selected.complete,true);
  assert.equal(result.selectedDiscardCount,2);
- assert.ok(["keep","selected-discard","suggested-discard"].includes(result.recommendation));\n assert.ok(result.suggested);\n assert.ok(result.suggested.complete);
+ assert.ok(["keep","selected-discard","suggested-discard"].includes(result.recommendation));
+ assert.ok(result.suggested);
+ assert.ok(result.suggested.complete);
 });
 test("discard advisor produces a bounded first-hand suggestion from scoring combinations",()=>{
  const result=simulateBlindSurvival(input());
