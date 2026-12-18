@@ -395,14 +395,6 @@ export function evaluateHand(input = {}) {
     });
   }
 
-  if (context.isFinalHandOfRound) {
-    for (const card of heldCards) {
-      if (!card.debuffed && card.enhancement==="Gold") {
-        moneyEarned+=3;
-      }
-    }
-  }
-
   if (context.plasmaDeck) {
     const balanced=Math.floor((chips+mult)/2);
     chips=balanced;mult=balanced;
