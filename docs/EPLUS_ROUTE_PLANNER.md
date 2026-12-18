@@ -81,7 +81,7 @@ The Deck Evolution snapshot can be exported/imported as JSON. The live run track
 
 ## Blind Survival & Draw Simulation
 
-The Route Planner includes a Monte Carlo Blind Survival simulator. Select 1–8 cards from the complete Deck Evolution snapshot as the current hand, optionally mark cards to discard, enter the visible next-Blind score target, hands remaining, discards remaining and trial count.
+The Route Planner includes a Monte Carlo Blind Survival simulator. Select the exact current hand (1–12 cards) from the complete Deck Evolution snapshot, set the current hand size, optionally mark cards to discard, enter the visible next-Blind score target, hands remaining, discards remaining and trial count.
 
 The simulator:
 - Samples draws without replacement from the remaining modeled deck.
@@ -100,7 +100,7 @@ The model is intentionally bounded:
 - Unsupported scoring effects block the estimate rather than being assigned guessed values.
 - The result is a Monte Carlo estimate, not a guarantee or a substitute for checking the actual in-game state.
 
-Use 100 trials for quick checks, 250 for a balanced estimate, or 500 for a more stable estimate on mobile/desktop.
+Use 100 trials for quick checks, 250 for a balanced estimate, or 500 for a more stable estimate on mobile/desktop. A work budget automatically reduces the effective trial count for unusually large hand sizes or many remaining hands, and the UI reports the actual count used.
 
 Consumable fit scores are ranking hints, not simulated damage. Random card creation, random destruction, and high-risk Ghost effects require the player to inspect the exact card and in-game target.
 
