@@ -4,9 +4,11 @@ import {
   stageOrdinal,stageFromOrdinal,getPlanningReserve,parseOptionalScore,
   forecastJokerStates,projectScaling,buildEPlusRoutePlan,createRouteSettings
 } from "../eplus-route-engine.mjs";
+import { createStandardDeckState,previewConsumable } from "../deck-evolution.mjs";
 
 const catalog=[
  {id:"joker-jolly-joker",name:"Jolly Joker",type:"Joker",rarity:"Common",description:"+8 Mult if played hand contains a Pair.",status:"active"},
+ {id:"joker-clay-miner",name:"Clay Miner",type:"Joker",rarity:"Uncommon",description:"+4 Mult for each Stone Card in your full deck.",status:"active"},
  {id:"joker-cavendish",name:"Cavendish",type:"Joker",rarity:"Common",description:"X3 Mult.",status:"active"},
  {id:"joker-bull",name:"Bull",type:"Joker",rarity:"Common",description:"+2 Scores for each $1 you have.",status:"active"},
  {id:"joker-popcorn",name:"Popcorn",type:"Joker",rarity:"Uncommon",description:"+15 Mult. At the end of each round, gain +5 Mult. Self-destructs when Mult exceeds +40.",status:"active"},
@@ -157,6 +159,31 @@ test("available Prop and Ghost inventory is ranked with destructive and cash ris
  assert.equal(result.inventoryAdvice.length,3);
  assert.equal(result.inventoryAdvice.find(item=>item.id==="ghost-burning-embers").risk,"Critical: destroys other Jokers");
  assert.equal(result.inventoryAdvice.find(item=>item.id==="ghost-ultimate-descent").risk,"High: empties cash");
+});
+
+test("route planning uses evolved card enhancements for the saved hand and verified deck metrics",()=>{
+ let deck=createStandardDeckState();
+ deck=previewConsumable("prop-double-blessing",["base-hearts-K"],deck).deckState;
+ const result=buildEPlusRoutePlan({
+  runState:makeRun({owned:[{cardId:"joker-jolly-joker",edition:"Base",sellValue:2},null]}),
+  catalog,scenario:hand,settings:createRouteSettings(),deckState:deck
+ });
+ assert.equal(result.deckModel.complete,true);
+ assert.equal(result.deckModel.fullDeckSize,52);
+ assert.equal(result.deckModel.enhancedCardsInDeck,1);
+ assert.equal(result.deckSync.matched,2);
+ assert.equal(result.currentScore,600);
+});
+test("a complete deck snapshot blocks damage when the saved hand contains a destroyed card",()=>{
+ let deck=createStandardDeckState();
+ deck=previewConsumable("prop-death-festival",["base-hearts-K"],deck).deckState;
+ const result=buildEPlusRoutePlan({
+  runState:makeRun(),catalog,scenario:hand,settings:createRouteSettings(),deckState:deck
+ });
+ assert.equal(result.deckSync.complete,true);
+ assert.equal(result.deckSync.missing.length,1);
+ assert.equal(result.currentScore,null);
+ assert.ok(result.warnings.some(text=>text.includes("missing from the complete deck snapshot")));
 });
 test("missing scoring scenario blocks score claims but still creates strategic routes",()=>{
  const result=buildEPlusRoutePlan({runState:makeRun(),catalog,scenario:null});
