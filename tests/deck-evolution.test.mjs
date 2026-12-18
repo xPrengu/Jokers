@@ -215,6 +215,32 @@ test("Blue and Purple seals are counted as unmodeled downstream triggers",()=>{
  deck=previewConsumable("ghost-purple-brand",["base-hearts-A"],deck).deckState;
  assert.equal(getDeckMetrics(deck).unmodeledSeals,2);
 });
+
+test("imported custom effects remain visible and are flagged instead of becoming Base",()=>{
+ const deck=normalizeDeckState({
+  initialized:true,baselineCount:1,
+  cards:[card("a","A","Spades",{enhancement:"Crystal",edition:"Prismatic",seal:"Cosmic"})]
+ });
+ const metrics=getDeckMetrics(deck);
+ assert.equal(deck.cards[0].enhancement,"Crystal");
+ assert.equal(deck.cards[0].edition,"Prismatic");
+ assert.equal(deck.cards[0].seal,"Cosmic");
+ assert.equal(metrics.unmodeledEnhancements,1);
+ assert.equal(metrics.unmodeledEditions,1);
+ assert.equal(metrics.unmodeledSeals,1);
+});
+test("reconciler identifies a hand card with unsupported imported effects",()=>{
+ const deck=normalizeDeckState({
+  initialized:true,baselineCount:1,
+  cards:[card("a","A","Spades",{enhancement:"Crystal"})]
+ });
+ const synced=reconcileScenarioWithDeck({
+  playedCards:[{instanceId:"hand-a",rank:"A",suit:"Spades",enhancement:"Base"}],
+  heldCards:[],context:{}
+ },deck);
+ assert.equal(synced.unsupportedCards.length,1);
+ assert.ok(synced.unsupportedCards[0].properties.includes("enhancement Crystal"));
+});
 test("deck snapshot export and import preserve card state and history",()=>{
  const initial=previewConsumable(
   "prop-golden-deity",["a"],stateWithCards([card("a","A","Spades")])
