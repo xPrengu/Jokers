@@ -210,8 +210,7 @@ function renderMilestones(plan){
 }
 function renderPacks(plan){
   const container=$("#packResults");
-  const known=plan.packs||[],unknown=plan.unknownPacks||[];
-  if(!known.length&&!unknown.length){container.innerHTML='<p class="empty-small">No open or sealed pack offers are recorded in the current run.</p>';return;}
+  const known=plan.packs||[],unknown=plan.unknownPacks||[],inventory=plan.inventoryAdvice||[];
   const cards=[];
   for(const item of known){
     cards.push('<article class="pack-card"><strong>'+esc(item.type)+' pack · recorded choices</strong><p>'+(item.complete?"Recommended picks from the opened pack:":"Not enough valid cards entered to complete the selection.")+'</p><ul>'+
@@ -220,6 +219,18 @@ function renderPacks(plan){
   }
   for(const item of unknown){
     cards.push('<article class="pack-card unknown-pack"><strong>'+esc(item.type)+' pack · '+formatMoney(item.price)+'</strong><p>Sealed pack. Its contents and pick odds are unknown.</p><p>'+esc(item.note)+'</p></article>');
+  }
+  if(inventory.length){
+    cards.push('<div class="inventory-advice-heading">AVAILABLE CONSUMABLES · RANKED BY CURRENT FIT</div>');
+    for(const item of inventory){
+      cards.push('<article class="pack-card"><strong>'+esc(item.name)+' · '+esc(item.type)+' · fit '+item.score.toFixed(1)+'/10</strong>'+
+        '<p>'+esc(item.description)+'</p><p><strong>Risk:</strong> '+esc(item.risk)+'</p>'+
+        '<p><strong>Target:</strong> '+esc(item.targetAdvice)+'</p>'+
+        '<p>'+esc(item.timing)+'</p><ul>'+item.reasons.map(reason=>'<li>'+esc(reason)+'</li>').join("")+'</ul>'+
+        (item.source?'<small>'+esc(item.source)+'</small>':"")+'</article>');
+    }
+  }else{
+    cards.push('<p class="empty-small">No unused Prop or Ghost cards are currently recorded in inventory.</p>');
   }
   container.innerHTML=cards.join("");
 }
