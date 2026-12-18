@@ -99,6 +99,19 @@ test("route search compares visible buys and preserves a save option",()=>{
  assert.equal(result.routes[0].passesBlind,true);
  assert.ok(result.routes[0].projectedScore>=result.routes[1].projectedScore);
 });
+test("route optimizer chooses the better Joker trigger order for current and projected score",()=>{
+ const run=makeRun({
+  owned:[{cardId:"joker-jolly-joker",edition:"Base",sellValue:2},null],
+  shop:{jokers:[{cardId:"joker-cavendish",price:6,purchased:false}],packs:[]}
+ });
+ const result=buildEPlusRoutePlan({runState:run,catalog,scenario:hand,settings:createRouteSettings(),requiredScore:100,ePlusTarget:500});
+ const best=result.routes.find(route=>route.actions.some(action=>action.name==="Cavendish"));
+ assert.ok(best);
+ assert.deepEqual(best.lineup.map(slot=>slot.cardId),["joker-jolly-joker","joker-cavendish"]);
+ assert.equal(best.currentScore,900);
+ assert.ok(best.orderRefinement.includes("All Joker orders"));
+});
+
 test("route search respects cash and reserve when no score target is entered",()=>{
  const run=makeRun({money:4,shop:{jokers:[{cardId:"joker-cavendish",price:6,purchased:false}],packs:[]}});
  const result=buildEPlusRoutePlan({runState:run,catalog,scenario:hand,settings:createRouteSettings()});
