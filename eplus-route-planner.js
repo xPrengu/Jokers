@@ -158,6 +158,8 @@ function renderDeck(){
   $("#deckMetricEnhanced").textContent=metrics.complete?metrics.enhancedCardsInDeck:metrics.initialized?metrics.trackedEnhancedCards+" tracked":"—";
   $("#deckMetricAdded").textContent=metrics.complete?metrics.cardsAddedCurrent:"—";
   $("#deckMetricDestroyed").textContent=metrics.complete?metrics.cardsDestroyedCurrent:"—";
+  if($("#deckHistoricalAdded"))$("#deckHistoricalAdded").value=metrics.complete?metrics.cardsAddedCurrent:($("#deckHistoricalAdded").value||0);
+  if($("#deckHistoricalDestroyed"))$("#deckHistoricalDestroyed").value=metrics.complete?metrics.cardsDestroyedCurrent:($("#deckHistoricalDestroyed").value||0);
   const used=new Set(deckState.usedInventoryKeys||[]);
   const choices=(runState?.inventory||[]).map((item,index)=>({item,index}))
     .filter(({item,index})=>item&&!item.spent&&!used.has(String(item.cardId)+"::"+index));
@@ -213,9 +215,15 @@ function showDeckOperation(message,kind=""){
 }
 function confirmFullDeck(){
   try{
-    deckState=markDeckSnapshotComplete(deckState);
+    const historicalAdded=Number($("#deckHistoricalAdded").value);
+    const historicalDestroyed=Number($("#deckHistoricalDestroyed").value);
+    if(!Number.isInteger(historicalAdded)||historicalAdded<0||!Number.isInteger(historicalDestroyed)||historicalDestroyed<0)
+      throw new Error("Historical card event totals must be whole numbers of zero or greater.");
+    deckState=markDeckSnapshotComplete(deckState,{
+      cardsAddedTotal:historicalAdded,cardsDestroyedTotal:historicalDestroyed
+    });
     persistDeck();renderDeck();fillInputs();
-    showDeckOperation("Confirmed that all "+deckState.cards.length+" current playing cards are in this snapshot. Historical added/destroyed counters were reset; enter those manually if required.","success");
+    showDeckOperation("Confirmed all "+deckState.cards.length+" current playing cards. Historical events retained: "+historicalAdded+" added and "+historicalDestroyed+" destroyed.","success");
     if(runState)calculate();
   }catch(error){showDeckOperation(error.message,"warning");}
 }
