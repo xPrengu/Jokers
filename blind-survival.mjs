@@ -12,13 +12,15 @@ export function simulateBlindSurvival(input={}){
   const warnings=[
     "This is a Monte Carlo estimate, not a guarantee. Results depend on the current deck snapshot and entered run state.",
     "The simulator greedily plays the highest-scoring supported hand, keeps unplayed cards, and refills from the remaining deck.",
-    "Only the selected first-hand discard is modeled. Later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated."
+    "Only the selected first-hand discard is modeled. Discard-triggered Joker effects, later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated."
   ];
   if(!metrics.complete)blockers.push("Confirm a complete Deck Evolution snapshot before running blind survival.");
   const ids=Array.isArray(input.currentHandIds)?input.currentHandIds.map(String):[];
   const unique=[...new Set(ids)];
   if(unique.length!==ids.length)blockers.push("Current hand contains duplicate card selections.");
-  if(unique.length<1||unique.length>8)blockers.push("Select between 1 and 8 cards in your current hand.");
+  const handSize=clampInt(input.handSize,1,12,8);
+  if(unique.length<1||unique.length>12)blockers.push("Select between 1 and 12 cards in your current hand.");
+  if(unique.length!==handSize)blockers.push("Selected current-hand cards ("+unique.length+") must match the entered hand size ("+handSize+").");
   const byId=new Map(state.cards.map(card=>[card.instanceId,card]));
   const currentHand=unique.map(id=>byId.get(id));
   if(currentHand.some(card=>!card))blockers.push("One or more selected current-hand cards are missing from the deck snapshot.");
@@ -52,9 +54,9 @@ export function simulateBlindSurvival(input={}){
       handLevels:{...(context.handLevels||{}),...metrics.handLevels}
     }
   };
-  const keep=runBatch({state,currentHand,discardIds:[],drawPool,common,target,handsRemaining,trials,seed:baseSeed});
+  const keep=runBatch({state,currentHand,handSize,discardIds:[],drawPool,common,target,handsRemaining,trials,seed:baseSeed});
   const selected=discardIds.length
-    ?runBatch({state,currentHand,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed})
+    ?runBatch({state,currentHand,handSize,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed})
     :null;
   if(!keep.complete||selected&&!selected.complete){
     return blocked([...new Set([...(keep.blockers||[]),...(selected?.blockers||[])])],warnings);
@@ -70,7 +72,7 @@ export function simulateBlindSurvival(input={}){
     discardsRemaining:discardLimit,
     trials,
     deckSize:metrics.fullDeckSize,
-    currentHandSize:currentHand.length,
+    currentHandSize:handSize,
     selectedDiscardCount:discardIds.length,
     keep,
     selected,
@@ -82,7 +84,7 @@ export function simulateBlindSurvival(input={}){
   };
 }
 
-function runBatch({currentHand,discardIds,drawPool,common,target,handsRemaining,trials,seed}){
+function runBatch({currentHand,handSize,discardIds,drawPool,common,target,handsRemaining,trials,seed}){
   const totals=[];
   const handScores=Array.from({length:handsRemaining},()=>[]);
   const handTypes={};
@@ -97,7 +99,7 @@ function runBatch({currentHand,discardIds,drawPool,common,target,handsRemaining,
     const draw=(count)=>{
       for(let i=0;i<count&&pile.length;i++)hand.push(cloneCard(pile.pop()));
     };
-    draw(Math.max(0,currentHand.length-hand.length));
+    draw(Math.max(0,handSize-hand.length));
     let total=0,valid=true;
     for(let turn=0;turn<handsRemaining&&hand.length;turn++){
       const result=bestPlay(hand,{
@@ -118,7 +120,7 @@ function runBatch({currentHand,discardIds,drawPool,common,target,handsRemaining,
       handTypes[result.hand.type]=(handTypes[result.hand.type]||0)+1;
       const used=new Set(result.playedCards.map(card=>card.instanceId));
       hand=hand.filter(card=>!used.has(card.instanceId));
-      draw(Math.max(0,currentHand.length-hand.length));
+      draw(Math.max(0,handSize-hand.length));
     }
     if(!valid){invalid++;continue;}
     totals.push(total);
