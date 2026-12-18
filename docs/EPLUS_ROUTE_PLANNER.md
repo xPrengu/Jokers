@@ -79,34 +79,36 @@ Deck card corrections do not change in-game added/destroyed counters. Applying D
 
 The Deck Evolution snapshot can be exported/imported as JSON. The live run tracker remains unchanged; manually update the actual run after the corresponding game action occurs.
 
-## Blind Survival & Draw Simulation
+## Blind Survival & Multi-hand Decision Planner
 
-The Route Planner includes a Monte Carlo Blind Survival simulator and first-hand Discard Advisor. Select the exact current hand (1–12 cards) from the complete Deck Evolution snapshot, set the current hand size, optionally mark your own discard choice, enter the visible next-Blind score target, hands remaining, discards remaining and trial count.
+The Route Planner includes a Monte Carlo Blind Survival planner. Select the exact current hand (1–12 cards) from the complete Deck Evolution snapshot, enter the visible next-Blind score target, hands remaining, discards remaining and trial count. You can also mark a manual first-hand discard to compare your choice with the adaptive plan.
 
-The simulator and advisor:
-- Samples draws without replacement from the remaining modeled deck.
-- Ranks current-hand cards by their participation in the top 10% of scoring combinations and proposes up to the remaining discard allowance from the least-used cards.
-- Tests that model-guided suggestion against keeping the current hand, and also tests your manually selected discard when provided.
-- Greedily chooses the highest-scoring supported play (up to five cards, or three with Hat Trick).
-- Keeps unplayed cards in hand and refills from the remaining deck between hands.
-- Reports estimated Blind-clear probability, average/median total score, 10th/90th percentile, average score per hand and best-hand frequency for each tested option.
-- Uses a seeded random generator so the same inputs and trial count produce repeatable estimates.
+The planner compares three policies:
+- **No-discard baseline:** never spends a discard, but still evaluates the scoring play and cards to preserve.
+- **Adaptive multi-hand plan:** makes discard decisions throughout the remaining hands and chooses plays with a bounded next-hand lookahead.
+- **Manual first discard:** applies the exact cards you selected on the first hand, then uses adaptive decisions with the remaining discard budget.
 
-The discard suggestion is a bounded heuristic, not a proven optimal policy: it looks at the current hand's strongest combinations, then evaluates its shortlist through sampled draws. The model does not search every possible discard subset or future play sequence.
+Each simulated trial:
+- Samples a shuffled draw pile from the full modeled deck.
+- Moves played and discarded cards into a discard pile and reshuffles that pile when the draw pile is exhausted.
+- Evaluates playing subsets from one card up to five cards (or three with Hat Trick), rather than forcing every play to use the maximum number of cards.
+- Allows up to two discard actions per hand, subject to the total discard allowance you entered.
+- Ranks discard candidates by how often each card appears in the strongest current-hand combinations. It tests a bounded set of candidate discard sizes using sampled replacement draws, and spends a discard only when the estimated score improvement clears a resource-scarcity threshold.
+- Uses a one-hand lookahead on a limited set of candidate plays. It samples the next hand after each candidate play, estimates its best full-size play, and gives some value to cards left in hand.
+- Reports estimated Blind-clear probability, score distribution, average score by hand, discard usage, discard actions, hands played and average number of cards played per hand.
+- Uses seeded random generators so the same inputs and trial count produce repeatable estimates.
 
-The model is intentionally bounded:
-- Only the first-hand discard decision is compared. Later discard decisions are not optimized.
-- It uses a greedy highest-score play policy, not a full decision-tree search over all future hands.
+The model is a bounded heuristic, not an exhaustive game-tree solver. It does not search every possible discard subset or every future play sequence. Discard candidate evaluation uses a small number of sampled replacement hands; the play lookahead evaluates only a shortlist of current plays and one subsequent hand. It may not match an optimal human decision in every game state.
+
+Other boundaries:
+- The adaptive plan can use up to two discard actions per hand, but cannot exceed the total remaining discards entered.
 - Dynamic Joker growth is held at the entered/current value during the simulation.
+- Discard-triggered Joker effects, random consumable outcomes and shop actions are not simulated.
 - Boss Blind handling remains manual. Update known card debuffs/face-down states in the deck snapshot; special hand-type restrictions and custom Boss effects are not applied.
-- Draw order is sampled from the current complete deck snapshot. Any missing, stale or incorrectly edited deck card changes the estimated probabilities.
 - Unsupported scoring effects block the estimate rather than being assigned guessed values.
 - The result is a Monte Carlo estimate, not a guarantee or a substitute for checking the actual in-game state.
 
-Use 100 trials for quick checks, 250 for a balanced estimate, or 500 for a more stable estimate on mobile/desktop. A work budget automatically reduces the effective trial count for unusually large hand sizes or many remaining hands, and the UI reports the actual count used.
-
-Consumable fit scores are ranking hints, not simulated damage. Random card creation, random destruction, and high-risk Ghost effects require the player to inspect the exact card and in-game target.
-
+The work budget automatically reduces the effective trial count for larger hands and longer simulations. The UI reports the actual number of trials used.
 ## Survival, E+ and economy inputs
 
 The player enters:
