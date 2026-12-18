@@ -482,7 +482,7 @@ export function buildEPlusRoutePlan({
   const sellable=actual.filter(slot=>slot.card&&slot.edition!=="Negative")
     .map(slot=>({...slot,value:strategicFit(slot.card,owned.filter(item=>item.slotIndex!==slot.slotIndex),byId,runState).score}))
     .sort((a,b)=>a.value-b.value);
-  const nowContext=currentContext(runState,scenario,settings,n(runState.money));
+  const nowContext=currentContext(runState,scenario,routeSettings,n(runState.money));
   const base=evaluateLineup(owned,cards,scenario,nowContext);
   const baseScore=base.complete?base.score:null;
   const forecast={...DEFAULT_FORECAST,...forecastInput};
@@ -491,17 +491,17 @@ export function buildEPlusRoutePlan({
     if(selected.filter(item=>item.source==="milestone").length>1)continue;
     const shortage=Math.max(0,selected.length-freeSlots);
     if(shortage===0){
-      const row=routeCandidate({selected,replaceSlot:null,owned,runState,scenario,catalog:cards,routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+      const row=routeCandidate({selected,replaceSlot:null,owned,runState,scenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
       if(row)candidates.push(row);
     }else if(shortage===1){
       for(const slot of sellable){
-        const row=routeCandidate({selected,replaceSlot:slot,owned,runState,scenario,catalog:cards,routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+        const row=routeCandidate({selected,replaceSlot:slot,owned,runState,scenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
         if(row)candidates.push(row);
       }
     }
   }
   if(!candidates.some(row=>row.actions.length===1&&row.actions[0].type==="save")){
-    const baseline=routeCandidate({selected:[],replaceSlot:null,owned,runState,scenario,catalog:cards,routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+    const baseline=routeCandidate({selected:[],replaceSlot:null,owned,runState,scenario,catalog:cards,settings:routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
     if(baseline)candidates.push(baseline);
   }
   const unique=new Map();
@@ -510,7 +510,7 @@ export function buildEPlusRoutePlan({
     if(!unique.has(key))unique.set(key,row);
   }
   let ranked=[...unique.values()].sort((a,b)=>compareRoutes(a,b,requiredScore,ePlusTarget));
-  for(const route of ranked.slice(0,12))refineRouteOrder(route,runState,scenario,cards,settings,forecast);
+  for(const route of ranked.slice(0,12))refineRouteOrder(route,runState,scenario,cards,routeSettings,forecast);
   ranked.sort((a,b)=>compareRoutes(a,b,requiredScore,ePlusTarget));
   const supported=new Set(getSupportedJokerIds());
   const unsupported=actual.filter(row=>row.card&&!supported.has(row.cardId))
