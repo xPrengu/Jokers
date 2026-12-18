@@ -128,12 +128,16 @@ export function addDeckCard(input,cardInput){
   return state;
 }
 
-export function markDeckSnapshotComplete(input){
+export function markDeckSnapshotComplete(input,historicalCounters={}){
   const state=normalizeDeckState(input);
   if(!state.cards.length)throw new Error("Add or import cards before confirming a full deck snapshot.");
+  const added=Number(historicalCounters.cardsAddedTotal);
+  const destroyed=Number(historicalCounters.cardsDestroyedTotal);
+  if(!Number.isFinite(added)||added<0||!Number.isInteger(added))throw new Error("Historical added-card count must be a whole number of zero or greater.");
+  if(!Number.isFinite(destroyed)||destroyed<0||!Number.isInteger(destroyed))throw new Error("Historical destroyed-card count must be a whole number of zero or greater.");
   state.initialized=true;
   state.baselineCount=state.cards.length;
-  state.stats={cardsAddedTotal:0,cardsDestroyedTotal:0};
+  state.stats={cardsAddedTotal:added,cardsDestroyedTotal:destroyed};
   state.history.push({
     action:"Full-deck snapshot confirmed",
     changes:["Marked "+state.cards.length+" modeled cards as the complete current deck."],
