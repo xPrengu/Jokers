@@ -158,6 +158,9 @@ export function evaluateHand(input = {}) {
   if (hasJoker("joker-showhand") && context.handNumberInRound !== 1) {
     blockers.push("Showhand permits only one play; this scenario is not the first hand of the round.");
   }
+  if (hasJoker("joker-hat-trick") && playedCards.length > 3) {
+    blockers.push("Hat Trick sets the hand size to 3; this entered hand has more than three cards.");
+  }
   if (hasJoker("joker-transform") && context.handNumberInRound === 1 &&
       playedCards.some(card => card.faceDown && card.enhancement === "Base" && card.edition === "Base" && !card.debuffed)) {
     blockers.push("Transform! randomly editions face-down unenhanced scoring cards on the first hand; record the resolved edition on each affected card before scoring.");
@@ -521,10 +524,11 @@ function classifyHand(cards,options={}) {
   const groupRows=[...groups.entries()].map(([rank,items])=>({rank,items,count:items.length,value:RANK_VALUES[rank]||0}))
     .sort((a,b)=>b.count-a.count||b.value-a.value);
   const pairGroups=groupRows.filter(row=>row.count>=2);
+  const exactPairGroups=groupRows.filter(row=>row.count===2);
   const threeGroup=groupRows.find(row=>row.count>=3);
   const fourGroup=groupRows.find(row=>row.count>=4);
   const fiveGroup=groupRows.find(row=>row.count>=5);
-  const twoPair=pairGroups.length>=2;
+  const twoPair=exactPairGroups.length>=2;
 
   const flushSubset=findFlush(cards,options.fourFingers,smeared);
   const straightSubset=findStraight(cards,options.fourFingers,sailorMoon);
