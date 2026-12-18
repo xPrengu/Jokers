@@ -21,8 +21,13 @@ on:
       - "build-lab-engine.mjs"
       - "build-lab.js"
       - "scoring-engine.mjs"
+      - "scoring-simulator.js"
+      - "strategy-brain.mjs"
+      - "strategy-brain.js"
+      - "strategy-brain-worker.mjs"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
+      - "tests/strategy-brain.test.mjs"
       - ".github/workflows/build-lab-tests.yml"
 
 jobs:
@@ -39,6 +44,7 @@ jobs:
           node --check scoring-engine.mjs
           node --check strategy-brain.mjs
           node --check strategy-brain-worker.mjs
+          node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < build-lab.js
           node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < strategy-brain.js
