@@ -287,7 +287,7 @@ function orderTier(slot,catalogById){
   if(MULTIPLIER_FIRST_IDS.has(slot.cardId))return 5;
   const card=catalogById.get(slot.cardId);
   const description=String(card?.description||"");
-  if(/X\\s*[0-9.]+\\s*Mult|X\\s*[0-9.]+\\s*Scores/i.test(description))return 5;
+  if(/X\s*[0-9.]+\s*Mult|X\s*[0-9.]+\s*Scores/i.test(description))return 5;
   if(card?.rarity==="Uncommon")return 2;
   return 1;
 }
