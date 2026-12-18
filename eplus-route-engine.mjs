@@ -216,6 +216,35 @@ export function projectScaling(lineup,catalog,context,forecastInput={},runState=
   };
 }
 
+function inventoryAdvice(runState,catalogById,lineup){
+  const targets=Array.isArray(runState.deckTargets)?runState.deckTargets:[];
+  const targetNames=targets.map(target=>String(target.rank||"?")+({Spades:"♠",Hearts:"♥",Clubs:"♣",Diamonds:"♦"}[target.suit]||""));
+  const cards=(runState.inventory||[]).filter(item=>item&&!item.spent).map(item=>{
+    const card=catalogById.get(item.cardId)||item;
+    const fit=consumableFit(card,lineup,runState);
+    const text=String(card.description||"").toLowerCase();
+    let risk="Normal";
+    if(/destroys all other jokers|destroy all other jokers/.test(text))risk="Critical: destroys other Jokers";
+    else if(/destroys? .*random cards?|randomly destroys|destroy[s]? 5/.test(text))risk="High: random deck destruction";
+    else if(/sets money to \\$0|money to \\$0/.test(text))risk="High: empties cash";
+    else if(/randomly|random /.test(text))risk="Random outcome";
+    const needsTarget=/select|selected cards?|playing card|enhances? up to|converts? up to|adds .*seal/.test(text);
+    const targetAdvice=needsTarget
+      ?targets.length?targetNames.slice(0,4).join(", "):"Add key cards to the run tracker before selecting targets."
+      :"No precise playing-card target needed.";
+    const timing=/at the end of the round|when blind is selected|when round begins|at the end of the shop/.test(text)
+      ?"Timing matters; respect the card's stated trigger."
+      :"Can be used during the current consumable decision window.";
+    return {
+      id:card.id||item.cardId,name:card.name||item.name,type:card.type||item.type,
+      description:card.description||item.description||"",
+      score:fit.score,reasons:fit.reasons,risk,targetAdvice,timing,
+      source:card.source||item.source||""
+    };
+  }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+  return cards;
+}
+
 function evaluateLineup(lineup,catalog,scenario,context){
   if(!scenario?.playedCards?.length)return {complete:false,score:null,chips:null,mult:null,blockers:["No scoring hand was sent from Scoring Simulator."],warnings:[]};
   return evaluateHand({catalog,playedCards:scenario.playedCards,heldCards:scenario.heldCards||[],jokers:lineup,context});
@@ -496,7 +525,9 @@ export function buildEPlusRoutePlan({
     milestones:milestoneTimeline(runState.stage||"1-1"),
     nextMilestone:milestoneTimeline(runState.stage||"1-1").find(item=>item.status==="upcoming")||null,
     routes:ranked.slice(0,clamp(topCount,1,20,8)),routeCount:ranked.length,
-    packs:packs.known,unknownPacks:packs.unknown,unsupported,warnings,forecast,
+    packs:packs.known,unknownPacks:packs.unknown,
+    inventoryAdvice:inventoryAdvice(runState,byId,owned),
+    unsupported,warnings,forecast,
     timeline:[
       {phase:"Current shop",stage:runState.stage||"1-1",objective:"Compare the actual recorded offers. Spend only when the hand-score or long-term synergy gain justifies the cash and slot cost."},
       {phase:"Early route",stage:"through 3-3",objective:"Stabilize Chips and Mult, retain high-upside scaling pieces, and protect a route to the first free Rare–Legendary milestone draft."},
