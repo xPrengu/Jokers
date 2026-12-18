@@ -2,11 +2,17 @@ import {
   RUN_STORAGE_KEY,SCENARIO_STORAGE_KEY,ROUTE_SETTINGS_KEY,ROUTE_PLAN_KEY,
   buildEPlusRoutePlan,createRouteSettings,parseOptionalScore,getPlanningReserve,stageOrdinal
 } from "./eplus-route-engine.mjs";
+import {
+  DECK_STATE_KEY,DECK_RANKS,DECK_SUITS,DECK_ENHANCEMENTS,DECK_EDITIONS,DECK_SEALS,
+  createEmptyDeckState,createStandardDeckState,normalizeDeckState,getDeckMetrics,
+  addDeckCard,updateDeckCard,markDeckSnapshotComplete,removeDeckCard,
+  previewConsumable,exportDeckSnapshot,importDeckSnapshot
+} from "./deck-evolution.mjs";
 
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const FORECAST_FIELDS=["singleHandClears","discards","twoPairHands","straightHands","propUses","astrologyUses","cardsAdded","cardsDestroyed","stoneCardsAdded","enhancedCardsAdded","futureJokerBuys","futureJokerSales","magicMaskRoundsLeft"];
-let catalog=[],runState=null,scenario=null,settings=null,lastPlan=null,toastTimer=0;
+let catalog=[],runState=null,scenario=null,settings=null,lastPlan=null,deckState=null,toastTimer=0;
 
 function toast(message){
   const node=$("#toast");node.textContent=message;node.classList.add("show");
@@ -44,13 +50,23 @@ function makeDefaultSettings(){
 function loadSourceData(){
   runState=readStorage(RUN_STORAGE_KEY);
   scenario=readStorage(SCENARIO_STORAGE_KEY);
+  deckState=normalizeDeckState(readStorage(DECK_STATE_KEY));
   settings=makeDefaultSettings();
 }
 function fillInputs(){
   $("#requiredScore").value=settings.requiredScore??"";
   $("#ePlusTarget").value=settings.ePlusTarget??"";
+  const deckMetrics=deckState?getDeckMetrics(deckState):null;
+  const visibleSettings=deckMetrics?.complete?{
+    ...settings,
+    fullDeckSize:deckMetrics.fullDeckSize,
+    stoneCardsInDeck:deckMetrics.stoneCardsInDeck,
+    enhancedCardsInDeck:deckMetrics.enhancedCardsInDeck,
+    cardsAddedCurrent:deckMetrics.cardsAddedCurrent,
+    cardsDestroyedCurrent:deckMetrics.cardsDestroyedCurrent
+  }:settings;
   for(const id of ["fullDeckSize","stoneCardsInDeck","enhancedCardsInDeck","cardsAddedCurrent","cardsDestroyedCurrent","cardsDiscardedCurrent","propsUsedCurrent","astrologyUsesCurrent"]){
-    $( "#"+id ).value=settings[id]??0;
+    $("#"+id).value=visibleSettings[id]??0;
   }
   $("#jokerStates").value=JSON.stringify(settings.jokerStates||{},null,2);
   FORECAST_FIELDS.forEach(id=>$("#"+id).value=settings.forecast[id]??0);
@@ -75,10 +91,19 @@ function captureInputs(){
     if(!Number.isFinite(value)||value<0)throw new Error(id+" must be zero or greater.");
     forecast[id]=Math.floor(value);
   });
+  const deckMetrics=deckState?getDeckMetrics(deckState):null;
+  if(deckMetrics?.complete){
+    numeric.fullDeckSize=deckMetrics.fullDeckSize;
+    numeric.stoneCardsInDeck=deckMetrics.stoneCardsInDeck;
+    numeric.enhancedCardsInDeck=deckMetrics.enhancedCardsInDeck;
+    numeric.cardsAddedCurrent=deckMetrics.cardsAddedCurrent;
+    numeric.cardsDestroyedCurrent=deckMetrics.cardsDestroyedCurrent;
+  }
   return createRouteSettings({
     requiredScore:$("#requiredScore").value,
     ePlusTarget:$("#ePlusTarget").value,
-    ...numeric,jokerStates,forecast
+    ...numeric,jokerStates,forecast,
+    handLevels:{...(scenario?.context?.handLevels||{}),...(deckMetrics?.handLevels||{})}
   });
 }
 function persistSettings(){
@@ -117,6 +142,179 @@ function renderRunSnapshot(){
   }).join(""):'<span class="empty-small">No Jokers currently recorded.</span>';
   $("#shopSummary").textContent=offers+" unpurchased Joker offers · "+packs+" unopened/open packs · "+(runState.inventory||[]).filter(item=>!item.spent).length+" available consumables";
 }
+function persistDeck(){
+  localStorage.setItem(DECK_STATE_KEY,JSON.stringify(deckState));
+}
+function deckCardLabel(card){
+  const suit={Spades:"♠",Hearts:"♥",Clubs:"♣",Diamonds:"♦"}[card.suit]||"";
+  return (card.rank||"No rank")+suit;
+}
+function renderDeck(){
+  const metrics=getDeckMetrics(deckState);
+  $("#deckStatus").textContent=metrics.complete?"Full snapshot · "+metrics.fullDeckSize+" cards":metrics.initialized?"Partial model · "+metrics.trackedCardCount+" tracked":"Not initialized";
+  $("#deckStatus").className=metrics.initialized?"pill":"pill warn";
+  $("#deckMetricSize").textContent=metrics.complete?metrics.fullDeckSize:metrics.initialized?metrics.trackedCardCount+" tracked":"—";
+  $("#deckMetricStone").textContent=metrics.complete?metrics.stoneCardsInDeck:metrics.initialized?metrics.trackedStoneCards+" tracked":"—";
+  $("#deckMetricEnhanced").textContent=metrics.complete?metrics.enhancedCardsInDeck:metrics.initialized?metrics.trackedEnhancedCards+" tracked":"—";
+  $("#deckMetricAdded").textContent=metrics.complete?metrics.cardsAddedCurrent:"—";
+  $("#deckMetricDestroyed").textContent=metrics.complete?metrics.cardsDestroyedCurrent:"—";
+  if($("#deckHistoricalAdded"))$("#deckHistoricalAdded").value=metrics.complete?metrics.cardsAddedCurrent:($("#deckHistoricalAdded").value||0);
+  if($("#deckHistoricalDestroyed"))$("#deckHistoricalDestroyed").value=metrics.complete?metrics.cardsDestroyedCurrent:($("#deckHistoricalDestroyed").value||0);
+  const used=new Set(deckState.usedInventoryKeys||[]);
+  const choices=(runState?.inventory||[]).map((item,index)=>({item,index}))
+    .filter(({item,index})=>item&&!item.spent&&!used.has(String(item.cardId)+"::"+index));
+  $("#deckConsumable").innerHTML='<option value="">Select an unused consumable</option>'+
+    choices.map(({item,index})=>{
+      const card=catalog.find(row=>row.id===item.cardId)||item;
+      return '<option value="'+index+'">'+esc(card.name||item.name)+' · '+esc(item.type)+'</option>';
+    }).join("");
+  const list=$("#deckCardList");
+  if(!deckState.initialized||!deckState.cards.length){
+    list.innerHTML='<p class="empty-small">'+(deckState.initialized?"The modeled deck is empty. Add cards or import a corrected snapshot.":"No modeled deck yet. Initialize a standard deck or import your own snapshot.")+'</p>';
+  }else{
+    list.innerHTML=deckState.cards.map((card,index)=>{
+      const tags=[];
+      if(card.enhancement!=="Base")tags.push('<span class="deck-card-tag enhanced">'+esc(card.enhancement)+(card.enhancement==="Beast Tamer"?" Lv"+card.level:"")+'</span>');
+      if(card.edition!=="Base")tags.push('<span class="deck-card-tag">'+esc(card.edition)+'</span>');
+      if(card.seal!=="None")tags.push('<span class="deck-card-tag">'+esc(card.seal)+" Seal"+'</span>');
+      const optionList=(values,current,field)=>values.map(value=>'<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>'+esc(value||"None")+'</option>').join("");
+      const rankOptions='<option value="">No rank</option>'+optionList(DECK_RANKS,card.rank,"rank");
+      const suitOptions='<option value="">No suit</option>'+optionList(DECK_SUITS,card.suit,"suit");
+      return '<div class="deck-card-row">'+
+        '<input type="checkbox" data-deck-target="'+esc(card.instanceId)+'" aria-label="Select '+esc(deckCardLabel(card))+'">'+
+        '<div class="deck-card-main"><strong>'+esc(deckCardLabel(card))+'</strong><small>Card '+(index+1)+' · '+esc(card.instanceId)+'</small></div>'+
+        '<div class="deck-card-tags">'+(tags.join("")||'<span class="deck-card-tag">Base</span>')+'</div>'+
+        '<details class="deck-card-edit"><summary>Edit</summary><div class="deck-edit-fields">'+
+          '<label>Rank<select data-deck-edit-field="rank">'+rankOptions+'</select></label>'+
+          '<label>Suit<select data-deck-edit-field="suit">'+suitOptions+'</select></label>'+
+          '<label>Enhancement<select data-deck-edit-field="enhancement">'+optionList(DECK_ENHANCEMENTS,card.enhancement)+'</select></label>'+
+          '<label>Edition<select data-deck-edit-field="edition">'+optionList(DECK_EDITIONS,card.edition)+'</select></label>'+
+          '<label>Seal<select data-deck-edit-field="seal">'+optionList(DECK_SEALS,card.seal)+'</select></label>'+
+          '<button class="tiny-button" type="button" data-save-deck-card="'+esc(card.instanceId)+'">Save</button>'+
+        '</div></details>'+
+        '<button class="tiny-button" type="button" data-remove-deck-card="'+esc(card.instanceId)+'">Remove</button>'+
+        '</div>';
+    }).join("");
+  }
+  const history=$("#deckHistory");
+  history.innerHTML=deckState.history.length
+    ?'<div class="deck-history-list">'+[...deckState.history].reverse().map(item=>
+      '<article class="deck-history-item"><strong>'+esc(item.cardName||item.action||"Deck change")+'</strong><p>'+esc((item.changes||[]).join(" · "))+'</p>'+(item.note?'<p>'+esc(item.note)+'</p>':"")+'</article>'
+    ).join("")+'</div>'
+    :'<p class="empty-small">No simulated or manual changes yet.</p>';
+  updateDeckTargetCount();
+}
+function updateDeckTargetCount(){
+  const count=$("#deckCardList [data-deck-target]:checked").length;
+  $("#deckTargetCount").textContent=count+" selected";
+}
+function showDeckOperation(message,kind=""){
+  const node=$("#deckOperationResult");
+  node.className="deck-operation-result"+(kind?" "+kind:"");
+  node.textContent=message;
+}
+function confirmFullDeck(){
+  try{
+    const historicalAdded=Number($("#deckHistoricalAdded").value);
+    const historicalDestroyed=Number($("#deckHistoricalDestroyed").value);
+    if(!Number.isInteger(historicalAdded)||historicalAdded<0||!Number.isInteger(historicalDestroyed)||historicalDestroyed<0)
+      throw new Error("Historical card event totals must be whole numbers of zero or greater.");
+    deckState=markDeckSnapshotComplete(deckState,{
+      cardsAddedTotal:historicalAdded,cardsDestroyedTotal:historicalDestroyed
+    });
+    persistDeck();renderDeck();fillInputs();
+    showDeckOperation("Confirmed all "+deckState.cards.length+" current playing cards. Historical events retained: "+historicalAdded+" added and "+historicalDestroyed+" destroyed.","success");
+    if(runState)calculate();
+  }catch(error){showDeckOperation(error.message,"warning");}
+}
+function initializeStandardDeck(){
+  if(deckState.initialized&&deckState.cards.length&&!confirm("Replace the current modeled deck with a fresh standard 52-card deck? This only changes the Deck Evolution snapshot."))return;
+  deckState=createStandardDeckState();
+  persistDeck();renderDeck();fillInputs();
+  showDeckOperation("Initialized a standard 52-card reference deck. Confirm it matches the live game before relying on full-deck counts.","success");
+  toast("Deck snapshot initialized. Your live run was not changed.");
+}
+function addManualDeckCard(){
+  try{
+    deckState=addDeckCard(deckState,{
+      rank:$("#deckCardRank").value,
+      suit:$("#deckCardSuit").value,
+      enhancement:$("#deckCardEnhancement").value,
+      edition:$("#deckCardEdition").value,
+      seal:$("#deckCardSeal").value
+    });
+    persistDeck();renderDeck();fillInputs();
+    showDeckOperation("Added one modeled card. Route scoring now uses the updated deck metrics.","success");
+  }catch(error){showDeckOperation(error.message,"warning");}
+}
+function simulateDeckConsumable(){
+  const raw=$("#deckConsumable").value;
+  if(raw==="")return showDeckOperation("Select a Prop or Ghost from your run inventory first.","warning");
+  const inventoryIndex=Number(raw),item=runState?.inventory?.[inventoryIndex];
+  if(!item)return showDeckOperation("That inventory item is no longer available. Refresh the run.","warning");
+  const selectedIds=$("#deckCardList [data-deck-target]:checked").map(node=>node.dataset.deckTarget);
+  try{
+    const result=previewConsumable(item.cardId,selectedIds,deckState,{
+      inventoryIndex,money:runState.money,owned:runState.owned,
+      handLevels:scenario?.context?.handLevels||settings?.handLevels||{}
+    });
+    if(!result.supported)return showDeckOperation(result.reason,"warning");
+    deckState=result.deckState;
+    persistDeck();renderDeck();fillInputs();
+    const outcome=[...(result.changes||[]),...(result.notes||[])].join(" ");
+    showDeckOperation(item.name+": "+outcome+" This is a simulated effect; the actual run inventory and money were not changed.","success");
+    if(runState)calculate();
+  }catch(error){showDeckOperation(error.message,"warning");}
+}
+function exportDeck(){
+  if(!deckState.initialized)return showDeckOperation("Initialize or import a deck before exporting.","warning");
+  const blob=new Blob([exportDeckSnapshot(deckState)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="jokermtt-deck-snapshot.json";link.click();URL.revokeObjectURL(url);
+  toast("Deck snapshot exported.");
+}
+function importDeck(event){
+  const file=event.target.files?.[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      deckState=importDeckSnapshot(String(reader.result));
+      persistDeck();renderDeck();fillInputs();
+      showDeckOperation("Imported "+deckState.cards.length+" modeled cards. Confirm the snapshot matches the live game.","success");
+      if(runState)calculate();
+    }catch(error){showDeckOperation("Import failed: "+error.message,"warning");}
+    event.target.value="";
+  };
+  reader.readAsText(file);
+}
+function handleDeckCardActions(event){
+  const remove=event.target.closest("[data-remove-deck-card]");
+  if(remove){
+    try{
+      const countAsDestroyed=confirm("Was this card actually destroyed in the game? OK counts it as a destruction; Cancel removes it from the model as a correction only.");
+      deckState=removeDeckCard(deckState,remove.dataset.removeDeckCard,{countAsDestroyed});
+      persistDeck();renderDeck();fillInputs();
+      showDeckOperation("Removed the card from the modeled deck and incremented the modeled destruction counter. Check that this matches the actual in-game event.","success");
+      if(runState)calculate();
+    }catch(error){showDeckOperation(error.message,"warning");}
+  }
+  const save=event.target.closest("[data-save-deck-card]");
+  if(save){
+    const details=save.closest(".deck-card-edit");
+    const value=field=>details.querySelector('[data-deck-edit-field="'+field+'"]').value||null;
+    try{
+      deckState=updateDeckCard(deckState,save.dataset.saveDeckCard,{
+        rank:value("rank"),suit:value("suit"),enhancement:value("enhancement"),
+        edition:value("edition"),seal:value("seal")
+      });
+      persistDeck();renderDeck();fillInputs();
+      showDeckOperation("Updated the modeled card without changing the in-game added/destroyed counters.","success");
+      if(runState)calculate();
+    }catch(error){showDeckOperation(error.message,"warning");}
+  }
+  if(event.target.matches("[data-deck-target]"))updateDeckTargetCount();
+}
+
 function renderScenarioStatus(){
   const status=$("#scenarioStatus");
   if(scenario?.playedCards?.length){
@@ -278,11 +476,24 @@ function resetForecast(){
   persistSettings();toast("Future-event assumptions reset to zero.");
 }
 function refreshRun(){
-  loadSourceData();fillInputs();renderRunSnapshot();renderScenarioStatus();
+  loadSourceData();fillInputs();renderRunSnapshot();renderScenarioStatus();renderDeck();
   if(lastPlan){$("#routeResults").innerHTML='<div class="empty-results"><span class="empty-symbol">⌖</span><div><h2>Run refreshed</h2><p>Recalculate to compare routes against the latest tracker state.</p></div></div>';lastPlan=null;}
   toast("Run and scoring scenario refreshed from local browser storage.");
 }
 function bind(){
+  $("#initializeDeck").addEventListener("click",initializeStandardDeck);
+  $("#confirmFullDeck").addEventListener("click",confirmFullDeck);
+  $("#addDeckCard").addEventListener("click",addManualDeckCard);
+  $("#simulateConsumable").addEventListener("click",simulateDeckConsumable);
+  $("#exportDeck").addEventListener("click",exportDeck);
+  $("#importDeck").addEventListener("click",()=>$("#deckImportFile").click());
+  $("#deckImportFile").addEventListener("change",importDeck);
+  $("#deckCardList").addEventListener("click",handleDeckCardActions);
+  $("#deckCardList").addEventListener("change",handleDeckCardActions);
+  $("#deckCardEnhancement").addEventListener("change",()=>{
+    const stone=$("#deckCardEnhancement").value==="Stone";
+    $("#deckCardRank").disabled=stone;$("#deckCardSuit").disabled=stone;
+  });
   $("#refreshRun").addEventListener("click",refreshRun);
   $("#calculateRoutes").addEventListener("click",calculate);
   $("#resetForecast").addEventListener("click",resetForecast);
@@ -297,7 +508,7 @@ async function initialize(){
     const response=await fetch("./data/cards.json",{cache:"no-store"});
     if(!response.ok)throw new Error("Could not load current JokerMTT card catalog.");
     catalog=await response.json();
-    fillInputs();renderRunSnapshot();renderScenarioStatus();
+    fillInputs();renderRunSnapshot();renderScenarioStatus();renderDeck();
     if(!runState){
       $("#routeResults").innerHTML='<div class="empty-results"><span class="empty-symbol">⌖</span><div><h2>Start from your active run</h2><p>Open the main run tracker, enter your actual stage, money, Jokers and shop offers, then return here.</p><a class="btn btn-outline" href="./index.html">Open run tracker</a></div></div>';
     }else{

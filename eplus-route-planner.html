@@ -79,6 +79,65 @@
         </section>
       </section>
 
+      <section class="panel deck-evolution-panel">
+        <div class="section-heading">
+          <div><p class="eyebrow">PLAYING-CARD STATE MODEL</p><h2>Deck Evolution</h2><p class="hint">Build a separate snapshot of your actual deck and simulate deterministic Prop/Ghost effects. This does not change your tournament run.</p></div>
+          <span class="pill" id="deckStatus">Not initialized</span>
+        </div>
+        <div class="deck-metrics" id="deckMetrics">
+          <div class="deck-metric"><span>FULL DECK</span><strong id="deckMetricSize">—</strong></div>
+          <div class="deck-metric"><span>STONE CARDS</span><strong id="deckMetricStone">—</strong></div>
+          <div class="deck-metric"><span>ENHANCED CARDS</span><strong id="deckMetricEnhanced">—</strong></div>
+          <div class="deck-metric"><span>ADDED</span><strong id="deckMetricAdded">—</strong></div>
+          <div class="deck-metric"><span>DESTROYED</span><strong id="deckMetricDestroyed">—</strong></div>
+        </div>
+        <div class="deck-toolbar">
+          <button class="btn btn-primary" id="initializeDeck" type="button">Initialize standard 52-card deck</button>
+          <button class="btn btn-quiet" id="confirmFullDeck" type="button">Confirm tracked cards are the full deck</button>
+          <button class="btn btn-quiet" id="exportDeck" type="button">Export snapshot</button>
+          <button class="btn btn-quiet" id="importDeck" type="button">Import snapshot</button>
+          <input id="deckImportFile" type="file" accept="application/json,.json" hidden>
+        </div>
+        <p class="deck-note">The standard deck button creates 13 ranks × 4 suits. Use it only if that matches the deck you are modeling. You can import a corrected JSON snapshot at any time.</p>
+        <div class="deck-history-counters">
+          <p class="eyebrow">HISTORICAL RUN COUNTERS</p>
+          <p class="deck-note">When confirming a deck snapshot midway through a run, enter cards already added or destroyed earlier in that run. Leave zero for a fresh run.</p>
+          <div class="fields two">
+            <label class="field"><span>CARDS ADDED BEFORE THIS SNAPSHOT</span><input id="deckHistoricalAdded" type="number" min="0" step="1" value="0"></label>
+            <label class="field"><span>CARDS DESTROYED BEFORE THIS SNAPSHOT</span><input id="deckHistoricalDestroyed" type="number" min="0" step="1" value="0"></label>
+          </div>
+        </div>
+
+        <div class="deck-workspace">
+          <div class="deck-subpanel">
+            <div class="deck-subhead"><strong>Add a card to the modeled deck</strong><span>Manual correction / deck growth</span></div>
+            <div class="deck-add-fields">
+              <label class="field"><span>RANK</span><select id="deckCardRank"><option>A</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>J</option><option>Q</option><option>K</option></select></label>
+              <label class="field"><span>SUIT</span><select id="deckCardSuit"><option>Spades</option><option>Hearts</option><option>Clubs</option><option>Diamonds</option></select></label>
+              <label class="field"><span>ENHANCEMENT</span><select id="deckCardEnhancement"><option>Base</option><option>Score</option><option>Mult</option><option>Lucky</option><option>Glass</option><option>Steel</option><option>Gold</option><option>Stone</option><option>Wild</option><option>Shadow</option><option>Quantum</option><option>Tump</option><option>Beast Tamer</option></select></label>
+              <label class="field"><span>EDITION</span><select id="deckCardEdition"><option>Base</option><option>Foil</option><option>Holographic</option><option>Polychrome</option></select></label>
+              <label class="field"><span>SEAL</span><select id="deckCardSeal"><option>None</option><option>Red</option><option>Gold</option><option>Black</option><option>Blue</option><option>Purple</option></select></label>
+              <button class="btn btn-primary" id="addDeckCard" type="button">+ Add card</button>
+            </div>
+          </div>
+          <div class="deck-subpanel">
+            <div class="deck-subhead"><strong>Simulate an unused Prop / Ghost</strong><span>Choose target cards below</span></div>
+            <div class="deck-consumable-fields">
+              <label class="field"><span>CONSUMABLE FROM RUN INVENTORY</span><select id="deckConsumable"><option value="">Select an unused consumable</option></select></label>
+              <button class="btn btn-primary" id="simulateConsumable" type="button">Simulate effect</button>
+            </div>
+            <p class="deck-note">Deterministic effects update only this modeled snapshot. Random outcomes, including random target destruction or random editions, stay unresolved until you see the actual in-game result.</p>
+          </div>
+        </div>
+        <div class="deck-operation-result" id="deckOperationResult" aria-live="polite">Initialize or import a deck snapshot to begin.</div>
+        <div class="deck-card-heading"><div><strong>Modeled playing cards</strong><small>Select target cards in order. For Metamorphosis, select source first and donor second.</small></div><span id="deckTargetCount">0 selected</span></div>
+        <div class="deck-card-list" id="deckCardList"><p class="empty-small">No modeled deck yet. Initialize a standard deck or import your own snapshot.</p></div>
+        <details class="deck-history">
+          <summary>Deck mutation history</summary>
+          <div id="deckHistory"><p class="empty-small">No simulated or manual changes yet.</p></div>
+        </details>
+      </section>
+
       <section class="panel forecast-panel">
         <div class="section-heading"><div><p class="eyebrow">FUTURE EVENT ASSUMPTIONS</p><h2>Project scaling through the remaining run</h2><p class="hint">These are user-entered event totals, not probabilities. For Magic Mask, count only discards during its remaining active rounds.</p></div><span class="pill">SCENARIO INPUT</span></div>
         <div class="forecast-grid">

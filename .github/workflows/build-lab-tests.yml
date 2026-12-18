@@ -13,6 +13,8 @@ on:
       - "strategy-brain-worker.mjs"
       - "eplus-route-engine.mjs"
       - "eplus-route-planner.js"
+      - "deck-evolution.mjs"
+      - "tests/deck-evolution.test.mjs"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
       - "tests/strategy-brain.test.mjs"
@@ -30,6 +32,8 @@ on:
       - "strategy-brain-worker.mjs"
       - "eplus-route-engine.mjs"
       - "eplus-route-planner.js"
+      - "deck-evolution.mjs"
+      - "tests/deck-evolution.test.mjs"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
       - "tests/strategy-brain.test.mjs"
@@ -51,9 +55,10 @@ jobs:
           node --check strategy-brain.mjs
           node --check strategy-brain-worker.mjs
           node --check eplus-route-engine.mjs
+          node --check deck-evolution.mjs
           node --input-type=module --check < build-lab.js
           node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < strategy-brain.js
           node --input-type=module --check < eplus-route-planner.js
       - name: Run Build Laboratory tests
-        run: node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs
+        run: node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs tests/deck-evolution.test.mjs
