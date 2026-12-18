@@ -17,7 +17,8 @@ A zero-cost, static JokerMTT strategy companion. It includes the existing tourna
 - Show role coverage, long-term scaling value, costs, selling alternatives, and the effect text behind each recommendation.
 - Keep the full build notes in a slide-out side panel that can be opened or dismissed without taking space from the shop; the compact next-move recommendation stays visible while you work.
 - Open **Build Laboratory** from the main navigation to assemble a separate Joker lineup, edit editions and order, search the active Joker/Prop/Ghost catalog, configure hand focus and deck targets, plan consumables, and save/import/export build drafts locally.
-- Build Laboratory intentionally does not display damage estimates yet. The catalog effect descriptions have to be converted into verified executable rules and validated scoring traces before simulation is enabled.
+- Open **Scoring Simulator** to calculate a single entered hand using the Build Laboratory Joker order, card enhancements/editions/seals, held cards, hand level, and run counters. The result includes a left-to-right trace, sampled chance outcomes, warnings, and explicit blockers.
+- The scoring engine is a first verified subset, not full game emulation. Unsupported custom effects or unclear card/seal rules withhold the final score instead of substituting a guessed Balatro effect.
 
 The catalog includes source PDF/page references for visual confirmation. The latest 77-page Joker reference is New.pdf. The 75 current Joker entries are marked active; older entries absent from that reference are retained as retired history and excluded from current pickers. Astrology cards are not cataloged as selectable cards; Prop/Ghost effect descriptions may mention creating one.
 
@@ -39,6 +40,14 @@ node --test tests/build-lab-engine.test.mjs
 ```
 
 GitHub Actions also checks the JavaScript module syntax and runs these tests on changes to the Build Laboratory.
+
+## Scoring engine
+
+See [docs/SCORING_ENGINE.md](docs/SCORING_ENGINE.md) for implemented JokerMTT rules, required inputs, dynamic counter examples, and effects that currently block exact scoring. Run its tests with:
+
+```sh
+node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs
+```
 
 ## Strategy notes
 
