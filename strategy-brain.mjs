@@ -1,5 +1,5 @@
 import { evaluateHand, getSupportedJokerIds } from "./scoring-engine.mjs";
-import { EDITIONS, getDeckMetrics, normalizeDeckState } from "./deck-evolution.mjs";
+import { getDeckMetrics, normalizeDeckState } from "./deck-evolution.mjs";
 
 export const MAX_SEARCH_EVALUATIONS = 1_000_000;
 export const DEFAULT_SEARCH_EVALUATIONS = 100_000;
