@@ -119,7 +119,7 @@ function renderResults(result){
   html+='<div class="results-notes"><h3>Search coverage and exclusions</h3><p>The search tested '+result.pool.testedJokers+' hand-relevant supported Jokers from '+result.pool.activeJokers+' active catalog entries. It excluded '+result.pool.excluded.length+' unsupported/state-only Jokers and shortlisted out '+result.pool.shortlistedOut.length+' supported Jokers based on single-hand performance and synergy priority.</p>'+
     '<details><summary>Show excluded cards ('+result.pool.excluded.length+')</summary><ul>'+result.pool.excluded.map(item=>'<li>'+esc(item.name)+': '+esc(item.reason)+'</li>').join("")+'</ul></details>'+
     '<details><summary>Show supported cards not shortlisted ('+result.pool.shortlistedOut.length+')</summary><ul>'+result.pool.shortlistedOut.map(item=>'<li>'+esc(item.name)+': '+esc(item.reason)+'</li>').join("")+'</ul></details>'+
-    '<p>'+esc(result.note)+'</p></div>';
+    '<p>'+esc(result.orderRefinement||"")+'</p><p>'+esc(result.note)+'</p></div>';
   $("#resultsPanel").innerHTML=html;
   $("#progressWrap").hidden=false;
   $("#progressBar").style.width="100%";
