@@ -268,7 +268,7 @@ function renderBlindResult(result){
     ?(result.recommendation==="selected-discard"?"Selected discard performs better":"Keep the current hand performs better or ties")
     :"No discard comparison selected";
   target.innerHTML=
-    '<div class="blind-result-heading"><div><span class="eyebrow">ESTIMATED OUTCOME</span><h3>Blind target: '+formatScore(result.target)+'</h3><p>'+result.trials+' trials · '+result.handsRemaining+' hands per trial · '+result.deckSize+' cards in full deck</p></div><span class="pill">'+(result.keep.clearProbability>=.8?"High estimate":result.keep.clearProbability>=.4?"Uncertain":"Low estimate")+'</span></div>'+
+    '<div class="blind-result-heading"><div><span class="eyebrow">ESTIMATED OUTCOME</span><h3>Blind target: '+formatScore(result.target)+'</h3><p>'+result.trials+' trials used'+(result.requestedTrials!==result.trials?' (requested '+result.requestedTrials+')':'')+' · '+result.handsRemaining+' hands per trial · '+result.deckSize+' cards in full deck</p></div><span class="pill">'+(result.keep.clearProbability>=.8?"High estimate":result.keep.clearProbability>=.4?"Uncertain":"Low estimate")+'</span></div>'+
     '<div class="blind-result-grid">'+blindStatsHtml("KEEP CURRENT HAND",result.keep)+blindStatsHtml("AFTER SELECTED DISCARD",selected)+'</div>'+
     '<div class="blind-recommendation"><strong>Discard comparison</strong><p>'+esc(decision)+'. '+(selected?("Clear-rate difference: "+(delta>=0?"+":"")+delta.toFixed(1)+" percentage points. "):"Select cards to discard to compare the alternative. ")+esc(result.recommendationReason)+'</p></div>'+
     '<div class="blind-warnings">'+result.warnings.map(item=>'<p>'+esc(item)+'</p>').join("")+'</div>'+
