@@ -206,7 +206,7 @@ export function evaluateHand(input = {}) {
     if (lastIndex > 0) scoringCards = [scoringCards[lastIndex],...scoringCards.slice(0,lastIndex),...scoringCards.slice(lastIndex+1)];
   }
   const tumpEligible = [...playedCards,...heldCards].every(card =>
-    card.debuffed || card.enhancement === "Base" || card.enhancement === "Tump"
+    card.enhancement === "Base" || card.enhancement === "Tump"
   );
   const scoringIds = new Set(scoringCards.map(card=>card.instanceId));
   const faceFor = card => pareidolia || FACE_RANKS.has(effectiveRank(card,sailorMoon));
