@@ -21,7 +21,7 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 export function stageOrdinal(stage){
   const match=String(stage||"1-1").match(/^(\d{1,2})-(\d)$/);
   if(!match)return 1;
-  return (Math.max(1,Math.min(12,Number(match[1]))-1))*3+Math.max(1,Math.min(3,Number(match[2])));
+  return (Math.max(1,Math.min(12,Number(match[1])))-1)*3+Math.max(1,Math.min(3,Number(match[2])));
 }
 export function stageFromOrdinal(ordinal){
   const value=Math.max(1,Math.min(36,i(ordinal,1)));
@@ -122,8 +122,9 @@ function currentContext(runState,scenario,settings,cash){
   const base=scenario?.context||{};
   return {
     ...base,
+    roundNumber:stageOrdinal(runState.stage||"1-1"),
     money:cash,
-    deckSize:n(runState.deckSize,52),
+    deckSize:n(settings.fullDeckSize,52),
     propsUsed:n(settings.propsUsedCurrent,inventory.propsUsed),
     astrologyUses:n(settings.astrologyUsesCurrent,n(base.astrologyUses,0)),
     stoneCardsInDeck:n(settings.stoneCardsInDeck,n(base.stoneCardsInDeck,0)),
@@ -147,17 +148,17 @@ export function forecastJokerStates(currentStates={},forecastInput={},stage="1-1
   const stone=n(scenarioContext.stoneCardsInDeck)+i(forecast.stoneCardsAdded);
   const single=i(forecast.singleHandClears);
   if(single>0)write("joker-precision-bet","currentMult",read("joker-precision-bet","currentMult",0)+(single*(single+1))/2);
-  if(i(forecast.discards)>0)write("joker-magic-mask","currentMult",read("joker-magic-mask","currentMult",0)+4*Math.min(i(forecast.discards),i(forecast.magicMaskRoundsLeft,6)));
+  if(i(forecast.discards)>0)write("joker-magic-mask","currentMult",read("joker-magic-mask","currentMult",0)+4*i(forecast.discards));
   if(i(forecast.twoPairHands)>0)write("joker-spare-trousers","currentMult",read("joker-spare-trousers","currentMult",0)+2*i(forecast.twoPairHands));
   if(i(forecast.straightHands)>0)write("joker-trapeze-artist","currentXMult",read("joker-trapeze-artist","currentXMult",1)+.5*i(forecast.straightHands));
   if(i(forecast.futureJokerBuys)||i(forecast.futureJokerSales)){
     write("joker-ride-the-bus","currentXMult",Math.max(1,read("joker-ride-the-bus","currentXMult",1)+i(forecast.futureJokerBuys)-i(forecast.futureJokerSales)));
   }
-  if(props>0)write("joker-fortune-teller","currentXMult",read("joker-fortune-teller","currentXMult",1)+.1*props);
-  if(astrology>0)write("joker-constellation","currentXMult",read("joker-constellation","currentXMult",1)+.1*astrology);
-  if(added>0)write("joker-hologram","currentXMult",read("joker-hologram","currentXMult",1)+.25*added);
-  if(destroyed>0)write("joker-killer-rare","currentXMult",read("joker-killer-rare","currentXMult",1)+.25*destroyed);
-  if(stone>0)write("joker-diamond-joker","currentXMult",read("joker-diamond-joker","currentXMult",1)+.5*stone);
+  if(i(forecast.propUses)>0)write("joker-fortune-teller","currentXMult",read("joker-fortune-teller","currentXMult",1+n(scenarioContext.propsUsed)*.1)+.1*i(forecast.propUses));
+  if(i(forecast.astrologyUses)>0)write("joker-constellation","currentXMult",read("joker-constellation","currentXMult",1+n(scenarioContext.astrologyUses)*.1)+.1*i(forecast.astrologyUses));
+  if(i(forecast.cardsAdded)>0)write("joker-hologram","currentXMult",read("joker-hologram","currentXMult",1+n(scenarioContext.cardsAddedToDeck)*.25)+.25*i(forecast.cardsAdded));
+  if(i(forecast.cardsDestroyed)>0)write("joker-killer-rare","currentXMult",read("joker-killer-rare","currentXMult",1+n(scenarioContext.cardsDestroyedTotal)*.25)+.25*i(forecast.cardsDestroyed));
+  if(i(forecast.stoneCardsAdded)>0)write("joker-diamond-joker","currentXMult",read("joker-diamond-joker","currentXMult",1+n(scenarioContext.stoneCardsInDeck)*.5)+.5*i(forecast.stoneCardsAdded));
   return states;
 }
 export function projectScaling(lineup,catalog,context,forecastInput={},runState={}){
@@ -278,7 +279,6 @@ function routeCandidate({selected,replaceSlot,owned,runState,scenario,catalog,se
   projectedContext.cardsAddedToDeck+=i(forecastInput.cardsAdded);
   projectedContext.cardsDestroyedTotal+=i(forecastInput.cardsDestroyed);
   projectedContext.cardsDiscardedTotal+=i(forecastInput.discards);
-  projectedContext.deckSize=Math.max(1,projectedContext.deckSize+i(forecastInput.cardsAdded)-i(forecastInput.cardsDestroyed));
   const future=evaluateLineup(scaling.projectedLineup,catalog,scenario,projectedContext);
   const reserve=getPlanningReserve(runState);
   const actions=[];
@@ -426,6 +426,7 @@ export function createRouteSettings(input={}){
   return {
     requiredScore:input.requiredScore??"",
     ePlusTarget:input.ePlusTarget??"",
+    fullDeckSize:n(input.fullDeckSize,52),
     stoneCardsInDeck:n(input.stoneCardsInDeck),
     enhancedCardsInDeck:n(input.enhancedCardsInDeck),
     cardsAddedCurrent:n(input.cardsAddedCurrent),
