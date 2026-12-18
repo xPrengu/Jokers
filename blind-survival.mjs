@@ -16,6 +16,7 @@ export function simulateBlindSurvival(input={}){
   const warnings=[
     "This is a Monte Carlo estimate, not a guarantee. Results depend on the current deck snapshot and entered run state.",
     "Each simulated hand can use up to two discard actions. The planner tests discard candidates with sampled replacement draws, then chooses a scoring play.",
+    "At simulation start, every modeled card outside the selected current hand is assumed to be in the draw pile. Any cards already in the in-game discard pile are not separately identified.",
     "Play selection uses a one-hand lookahead on a small set of candidate plays to estimate the value of cards kept for the next hand.",
     "Dynamic Joker growth, discard-triggered Joker effects, random consumable effects, shop actions, and unmodeled Boss Blind rules are not simulated."
   ];
