@@ -49,9 +49,9 @@ export function normalizeDeckState(input){
     originSuit:DECK_SUITS.includes(card.originSuit)?card.originSuit:(DECK_SUITS.includes(card.suit)?card.suit:null),
     rank:DECK_RANKS.includes(card.rank)?card.rank:null,
     suit:DECK_SUITS.includes(card.suit)?card.suit:null,
-    enhancement:allowed(card.enhancement,DECK_ENHANCEMENTS,"Base"),
-    edition:allowed(card.edition,DECK_EDITIONS,"Base"),
-    seal:allowed(card.seal,DECK_SEALS,"None"),
+    enhancement:String(card.enhancement||"Base"),
+    edition:String(card.edition||"Base"),
+    seal:String(card.seal||"None"),
     level:Math.max(1,Math.floor(Number(card.level)||1)),
     faceDown:Boolean(card.faceDown),
     debuffed:Boolean(card.debuffed)
@@ -96,7 +96,9 @@ export function getDeckMetrics(input){
     stoneCardsInDeck:complete?trackedStoneCards:null,
     enhancedCardsInDeck:complete?trackedEnhancedCards:null,
     trackedStoneCards,trackedEnhancedCards,
-    unmodeledSeals:state.cards.filter(card=>["Blue","Purple"].includes(card.seal)).length,
+    unmodeledSeals:state.cards.filter(card=>!["None","Red","Gold","Black"].includes(card.seal)).length,
+    unmodeledEnhancements:state.cards.filter(card=>!DECK_ENHANCEMENTS.includes(card.enhancement)).length,
+    unmodeledEditions:state.cards.filter(card=>!DECK_EDITIONS.includes(card.edition)).length,
     cardsAddedCurrent:complete?state.stats.cardsAddedTotal:null,
     cardsDestroyedCurrent:complete?state.stats.cardsDestroyedTotal:null,
     handLevels:{...state.handLevels},
@@ -355,7 +357,7 @@ export function reconcileScenarioWithDeck(scenario,deckInput){
     scenario,matched:0,missing:[],complete:state.initialized&&state.baselineCount>0
   };
   const used=new Set();
-  const missing=[];
+  const missing=[],unsupportedCards=[];
   let matched=0;
   const mapCard=card=>{
     const byInstance=state.cards.find(item=>item.instanceId===card.instanceId&&!used.has(item.instanceId));
@@ -371,6 +373,11 @@ export function reconcileScenarioWithDeck(scenario,deckInput){
     const deckCard=byInstance||byOrigin||byCurrent||byEnhancement;
     if(!deckCard){missing.push(card.instanceId||((card.rank||"Stone")+"-"+(card.suit||"")));return card;}
     used.add(deckCard.instanceId);matched++;
+    const unsupported=[];
+    if(!DECK_ENHANCEMENTS.includes(deckCard.enhancement))unsupported.push("enhancement "+deckCard.enhancement);
+    if(!DECK_EDITIONS.includes(deckCard.edition))unsupported.push("edition "+deckCard.edition);
+    if(!["None","Red","Gold","Black"].includes(deckCard.seal))unsupported.push("seal "+deckCard.seal);
+    if(unsupported.length)unsupportedCards.push({instanceId:deckCard.instanceId,properties:unsupported});
     return {
       ...card,rank:deckCard.rank,suit:deckCard.suit,
       enhancement:deckCard.enhancement,edition:deckCard.edition,
@@ -389,7 +396,7 @@ export function reconcileScenarioWithDeck(scenario,deckInput){
     }
   };
   return {
-    scenario:result,matched,missing,
+    scenario:result,matched,missing,unsupportedCards,
     complete:state.initialized&&state.baselineCount>0
   };
 }
