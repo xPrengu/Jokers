@@ -70,4 +70,4 @@ jobs:
           node --input-type=module --check < strategy-brain.js
           node --input-type=module --check < eplus-route-planner.js
       - name: Run Build Laboratory tests
-        run: node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs tests/deck-evolution.test.mjs tests/blind-survival.test.mjs tests/blind-survival.test.mjs
+        run: node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs tests/deck-evolution.test.mjs tests/blind-survival.test.mjs
