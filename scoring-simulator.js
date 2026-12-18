@@ -239,12 +239,39 @@ function bindEvents(){
   });
   $("#resetScenario").addEventListener("click",resetScenario);
 }
+function restoreSavedScenario(){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(SCENARIO_KEY)||"null");}catch{return;}
+  if(!saved||!Array.isArray(saved.playedCards)||!saved.playedCards.length)return;
+  $("#playedCards").innerHTML="";
+  $("#heldCards").innerHTML="";
+  for(const card of saved.playedCards.slice(0,5))createCardRow($("#playedCards"),"played",card);
+  for(const card of (saved.heldCards||[]).slice(0,8))createCardRow($("#heldCards"),"held",card);
+  const context=saved.context||{};
+  const fields={
+    handLevel:"handLevel",roundNumber:"roundNumber",handNumberInRound:"handNumber",
+    money:"money",deckSize:"deckSize",stoneCardsInDeck:"stoneCount",
+    enhancedCardsInDeck:"enhancedCount",propsUsed:"propsUsed",astrologyUses:"astrologyUsed",
+    cardsAddedToDeck:"cardsAdded",cardsDestroyedTotal:"cardsDestroyed",
+    cardsDiscardedTotal:"cardsDiscarded"
+  };
+  Object.entries(fields).forEach(([key,id])=>{
+    if(context[key]!==undefined&&Number.isFinite(Number(context[key])))$("#"+id).value=context[key];
+  });
+  $("#sameHandPlayed").checked=Boolean(context.handWasPlayedThisRound);
+  $("#finalHand").checked=Boolean(context.isFinalHandOfRound);
+  $("#plasmaDeck").checked=Boolean(context.plasmaDeck);
+  $("#handLevels").value=JSON.stringify(context.handLevels||{},null,2);
+  $("#jokerStates").value=JSON.stringify(context.jokerStates||{},null,2);
+  updateCounts();
+}
 async function initialize(){
   try{
     const response=await fetch("./data/cards.json",{cache:"no-store"});
     if(!response.ok)throw new Error("Could not load the JokerMTT card catalog.");
     catalog=await response.json();
     setBuildState();
+    restoreSavedScenario();
     bindEvents();
     updateCounts();
   }catch(error){
