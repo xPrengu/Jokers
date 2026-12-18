@@ -20,7 +20,7 @@ export function createEmptyDeckState(){
   return {
     version:1,initialized:false,baselineCount:0,cards:[],
     stats:{cardsAddedTotal:0,cardsDestroyedTotal:0},
-    handLevels:Object.fromEntries(POKER_HANDS.map(hand=>[hand,1])),
+    handLevels:{},
     usedInventoryKeys:[],lastPropOrAstrologyId:null,history:[]
   };
 }
@@ -275,7 +275,10 @@ export function previewConsumable(cardId,selectedIds=[],deckInput,runContext={})
     state.stats.cardsAddedTotal+=rule.copies;
   }else if(rule.kind==="handLevels"){
     handLevels={...state.handLevels};
-    for(const hand of POKER_HANDS)handLevels[hand]=Math.min(999,(Number(handLevels[hand])||1)+1);
+    for(const hand of POKER_HANDS){
+      const current=Number(handLevels[hand]??runContext.handLevels?.[hand]??1);
+      handLevels[hand]=Math.min(999,(Number.isFinite(current)&&current>=1?Math.floor(current):1)+1);
+    }
     state.handLevels=handLevels;
     changes.push("All 12 poker hands gain +1 level.");
   }else if(rule.kind==="doubleMoney"){
@@ -321,7 +324,10 @@ export function reconcileScenarioWithDeck(scenario,deckInput){
     const byCurrent=state.cards.find(item=>
       !used.has(item.instanceId)&&item.rank===(card.rank||null)&&item.suit===(card.suit||null)
     );
-    const deckCard=byInstance||byOrigin||byCurrent;
+    const byEnhancement=card.enhancement==="Stone"
+      ?state.cards.find(item=>!used.has(item.instanceId)&&item.enhancement==="Stone")
+      :null;
+    const deckCard=byInstance||byOrigin||byCurrent||byEnhancement;
     if(!deckCard){missing.push(card.instanceId||((card.rank||"Stone")+"-"+(card.suit||"")));return card;}
     used.add(deckCard.instanceId);matched++;
     return {
@@ -338,7 +344,7 @@ export function reconcileScenarioWithDeck(scenario,deckInput){
     heldCards:(scenario.heldCards||[]).map(mapCard),
     context:{
       ...(scenario.context||{}),
-      handLevels:{...state.handLevels,...(scenario.context?.handLevels||{})}
+      handLevels:{...(scenario.context?.handLevels||{}),...state.handLevels}
     }
   };
   return {
