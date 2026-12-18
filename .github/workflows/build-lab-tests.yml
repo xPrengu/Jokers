@@ -1,0 +1,26 @@
+name: Build Laboratory tests
+
+on:
+  push:
+    branches: [main, feature/build-laboratory]
+    paths:
+      - "build-lab-engine.mjs"
+      - "tests/build-lab-engine.test.mjs"
+      - ".github/workflows/build-lab-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "build-lab-engine.mjs"
+      - "tests/build-lab-engine.test.mjs"
+      - ".github/workflows/build-lab-tests.yml"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run Build Laboratory tests
+        run: node --test tests/build-lab-engine.test.mjs
