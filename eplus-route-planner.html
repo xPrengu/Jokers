@@ -140,7 +140,7 @@
 
       <section class="panel blind-survival-panel">
         <div class="section-heading">
-          <div><p class="eyebrow">MONTE CARLO · DRAW & SURVIVAL</p><h2>Blind Survival & Discard Advisor</h2><p class="hint">Select your actual current hand in Deck Evolution, optionally mark your own discard choice, then compare it with a model-guided suggestion and the keep-hand baseline.</p></div>
+          <div><p class="eyebrow">MONTE CARLO · DRAW & SURVIVAL</p><h2>Blind Survival & Discard Advisor</h2><p class="hint">The planner chooses whether to discard or play on each hand, weighs the remaining discard budget, and estimates the value of keeping cards for the next hand.</p></div>
           <span class="pill">SIMULATION</span>
         </div>
         <div class="blind-input-grid">
@@ -157,7 +157,7 @@
         </div>
         <button class="btn btn-primary" id="simulateBlindSurvival" type="button">Simulate Blind survival</button>
         <div class="blind-results" id="blindResults" aria-live="polite"><div class="empty-small">Select your current hand cards below and enter the next Blind target to begin.</div></div>
-        <p class="deck-note">The advisor ranks cards by their participation in the top 10% of scoring combinations from the current hand, then tests that suggested discard through Monte Carlo draws. Your manually selected discard is tested separately. The model still uses a greedy play policy; later discard decisions and dynamic Joker growth are not simulated.</p>
+        <p class="deck-note">The adaptive plan can make up to two discard decisions per hand, across all remaining hands. It tests low-contribution cards using sampled replacement draws, evaluates all current-hand play sizes, and uses a bounded one-hand lookahead to favor plays that leave useful cards for later. It is a heuristic search, not an exhaustive game-tree solver; dynamic Joker growth and custom Boss rules remain manual.</p>
       </section>
 
       <section class="panel forecast-panel">
