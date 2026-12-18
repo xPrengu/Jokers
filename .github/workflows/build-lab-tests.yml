@@ -11,9 +11,12 @@ on:
       - "strategy-brain.mjs"
       - "strategy-brain.js"
       - "strategy-brain-worker.mjs"
+      - "eplus-route-engine.mjs"
+      - "eplus-route-planner.js"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
       - "tests/strategy-brain.test.mjs"
+      - "tests/eplus-route-engine.test.mjs"
       - ".github/workflows/build-lab-tests.yml"
   pull_request:
     branches: [main]
@@ -44,9 +47,11 @@ jobs:
           node --check scoring-engine.mjs
           node --check strategy-brain.mjs
           node --check strategy-brain-worker.mjs
+          node --check eplus-route-engine.mjs
           node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < build-lab.js
           node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < strategy-brain.js
+          node --input-type=module --check < eplus-route-planner.js
       - name: Run Build Laboratory tests
-        run: node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs
+        run: node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs
