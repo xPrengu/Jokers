@@ -179,6 +179,9 @@ test("card corrections do not count as added or destroyed in-game events",()=>{
  deck=updateDeckCard(deck,id,{enhancement:"Glass",edition:"Foil",seal:"Red"});
  assert.equal(deck.cards[0].enhancement,"Glass");
  assert.equal(deck.cards[0].edition,"Foil");
+ deck=updateDeckCard(deck,id,{faceDown:true,debuffed:true});
+ assert.equal(deck.cards[0].faceDown,true);
+ assert.equal(deck.cards[0].debuffed,true);
  assert.equal(deck.stats.cardsAddedTotal,0);
  assert.equal(deck.stats.cardsDestroyedTotal,0);
 });
