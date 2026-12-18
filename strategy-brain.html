@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090c10">
-  <meta name="description" content="Search JokerMTT Joker lineups for the highest-scoring verified build for an entered hand.">
+  <meta name="description" content="Optimize JokerMTT Joker lineups, card configurations, editions and Joker order for peak verified damage.">
   <title>Strategy Brain — JokerMTT Strategy Lab</title>
   <link rel="stylesheet" href="./strategy-brain.css?v=1">
   <script type="module" src="./strategy-brain.js?v=1"></script>
@@ -29,8 +29,8 @@
       <header class="brain-header">
         <div>
           <p class="eyebrow">WORKSPACE / STRATEGY BRAIN</p>
-          <h1>Find the strongest Joker lineup</h1>
-          <p class="page-subtitle">Compare candidate Joker combinations against one exact entered hand and run state.</p>
+          <h1>Find the strongest Joker build and peak hand</h1>
+          <p class="page-subtitle">Search Joker combinations, supported editions, left-to-right order and sampled card configurations from your tracked deck.</p>
         </div>
         <div class="header-actions">
           <a class="btn btn-quiet" href="./scoring-simulator.html">Edit hand scenario</a>
@@ -40,13 +40,13 @@
 
       <section class="engine-banner">
         <div class="engine-icon">✣</div>
-        <div><strong>Bounded exhaustive search</strong><p>Enumerates Joker compositions from a hand-relevant shortlist, then refines order for the highest-ranked lineups. For up to five slots it tests every order on those finalists; larger lineups compare canonical and reverse orders. Unsupported effects are excluded.</p></div>
+        <div><strong>Bounded peak-build optimization</strong><p>Searches supported Joker compositions against sampled hands from your confirmed deck, then improves Joker editions and left-to-right order for finalist builds. Unsupported effects and unknown card rules are excluded rather than guessed.</p></div>
         <span class="engine-version">UP TO 1M</span>
       </section>
 
       <section class="panel scenario-panel">
         <div class="section-heading">
-          <div><p class="eyebrow">SCORING SCENARIO</p><h2>Your entered hand</h2><p class="hint">This is read from the Scoring Simulator. The search will not modify the saved build or run.</p></div>
+          <div><p class="eyebrow">SCORING SCENARIO</p><h2>Reference hand and run state</h2><p class="hint">This is read from Scoring Simulator. The full-deck search can use this as a reference while sampling alternative card configurations.</p></div>
           <span class="pill" id="scenarioStatus">Loading scenario…</span>
         </div>
         <div class="scenario-summary" id="scenarioSummary">
@@ -62,11 +62,16 @@
         <div class="section-heading"><div><p class="eyebrow">SEARCH CONFIGURATION</p><h2>Define the search size</h2><p class="hint">The candidate shortlist keeps the search practical on Android and desktop browsers.</p></div></div>
         <div class="search-controls">
           <label class="field"><span>JOKER SLOTS</span><select id="slotCount"><option value="3">3 slots</option><option value="4">4 slots</option><option value="5" selected>5 slots</option><option value="6">6 slots</option><option value="7">7 slots</option><option value="8">8 slots</option></select></label>
-          <label class="field"><span>MAX LINEUPS TO EVALUATE</span><select id="searchBudget">
+          <label class="field"><span>SCORING EVALUATION BUDGET</span><select id="searchBudget">
             <option value="10000">10,000</option><option value="50000">50,000</option><option value="100000" selected>100,000</option><option value="250000">250,000</option><option value="500000">500,000</option><option value="1000000">1,000,000</option>
           </select></label>
           <label class="field"><span>RESULTS TO KEEP</span><select id="resultCount"><option value="5">Top 5</option><option value="10" selected>Top 10</option><option value="20">Top 20</option></select></label>
           <div class="search-actions"><button class="btn btn-primary" id="startSearch" type="button" disabled>Search lineups</button><button class="btn btn-danger" id="stopSearch" type="button" disabled>Stop</button></div>
+        </div>
+        <div class="deck-search-controls">
+          <label class="deck-search-toggle"><input id="searchDeckCards" type="checkbox" disabled> Search card configurations from my confirmed Deck Evolution snapshot</label>
+          <label class="field"><span>MAX CARD CONFIGURATIONS</span><select id="cardScenarioCount"><option value="8">8 · Faster</option><option value="12" selected>12 · Balanced</option><option value="20">20 · Broader</option></select></label>
+          <span id="deckSearchStatus" class="deck-search-status">Checking for a confirmed deck snapshot…</span>
         </div>
         <div class="candidate-summary" id="candidateSummary"><span class="candidate-dot"></span><span>Candidate pool will be prepared from the active Joker catalog.</span></div>
         <div class="progress-wrap" id="progressWrap" hidden>
@@ -83,9 +88,9 @@
       <section class="panel limitations-panel">
         <div class="section-heading"><div><p class="eyebrow">SEARCH BOUNDARIES</p><h2>What the Brain is comparing</h2></div></div>
         <div class="limit-grid">
-          <div><strong>Included</strong><p>Verified hand scoring, card editions and enhancements, selected run counters, Joker effects, and Joker order for the entered hand.</p></div>
-          <div><strong>Shortlisted pool</strong><p>Up to 43 supported scoring Jokers are selected by single-card performance plus key synergy enablers. The page reports the cards tested and skipped.</p></div>
-          <div><strong>Not yet modeled</strong><p>Full multi-round survival, shop odds, money paths, future card draws, unknown Joker rules, and every possible deck mutation.</p></div>
+          <div><strong>Included</strong><p>Verified scoring, current card rank/suit/enhancement/edition/seal states, supported Joker editions, Joker order and run counters.</p></div>
+          <div><strong>Search process</strong><p>Up to 43 supported Jokers are shortlisted, candidate hands are sampled from the tracked deck, and finalist builds receive edition and ordering refinement.</p></div>
+          <div><strong>Boundaries</strong><p>The deck sample is not exhaustive. Full multi-round survival, future shop odds, unknown effects and hypothetical card upgrades are not simulated.</p></div>
         </div>
       </section>
       <footer class="brain-footer">JOKERMTT STRATEGY LAB · LOCAL-FIRST COMBINATION SEARCH</footer>
