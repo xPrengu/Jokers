@@ -90,6 +90,7 @@ The planner compares three policies:
 
 Each simulated trial:
 - Samples a shuffled draw pile from the full modeled deck.
+- Assumes every modeled card outside the selected current hand starts in the draw pile. The current in-game split between draw pile and pre-existing discard pile is not captured, so a simulation started mid-Blind may differ from the live deck order.
 - Moves played and discarded cards into a discard pile and reshuffles that pile when the draw pile is exhausted.
 - Evaluates playing subsets from one card up to five cards (or three with Hat Trick), rather than forcing every play to use the maximum number of cards.
 - Allows up to two discard actions per hand, subject to the total discard allowance you entered.
