@@ -24,6 +24,19 @@ function fmt(value){
 function savedValue(key){
   try{return JSON.parse(localStorage.getItem(key)||"null");}catch{return null;}
 }
+function renderDeckSearchStatus(){
+  const metrics=getDeckMetrics(deckState);
+  const checkbox=$("#searchDeckCards");
+  if(metrics.complete){
+    checkbox.disabled=false;
+    checkbox.checked=true;
+    $("#deckSearchStatus").textContent="Confirmed deck available · "+metrics.fullDeckSize+" tracked cards · sampled card states are preserved.";
+  }else{
+    checkbox.disabled=true;
+    checkbox.checked=false;
+    $("#deckSearchStatus").textContent="No confirmed full deck snapshot. Search will use only the entered Scoring Simulator hand.";
+  }
+}
 function renderScenario(){
   const played=scenario?.playedCards||[],held=scenario?.heldCards||[];
   if(!scenario||!played.length){
@@ -61,7 +74,7 @@ function refreshCandidatePreview(){
     $("#candidateSummary").innerHTML=
       '<span class="candidate-dot"></span><span><strong>'+pool.candidates.length+' candidate Jokers</strong> shortlisted from '+
       pool.activeCount+' active Jokers ('+pool.supportedCount+' currently supported by the scoring engine). '+
-      pool.excluded.length+' unsupported/state-only Jokers excluded; '+pool.pruned.length+' supported Jokers outside the hand-focused shortlist.</span>';
+      pool.excluded.length+' unsupported/state-only Jokers excluded; '+pool.pruned.length+' supported Jokers outside this reference-hand shortlist. Full-deck search reranks against sampled card configurations.</span>';
   }catch(error){
     $("#candidateSummary").innerHTML='<span class="candidate-dot"></span><span>'+esc(error.message)+'</span>';
     $("#startSearch").disabled=true;
@@ -168,23 +181,45 @@ function applyResult(index){
     toast("Lineup saved to Build Laboratory. Your deck targets and notes were preserved.");
   }catch(error){toast("Could not save the lineup: "+error.message);}
 }
+
+function applyCardConfiguration(index){
+  const row=lastResults?.best?.[index];
+  const config=row?.cardConfiguration;
+  if(!config?.playedCards?.length)return toast("No card configuration is available for this result.");
+  const nextScenario={
+    playedCards:config.playedCards.map(card=>({...card})),
+    heldCards:(config.heldCards||[]).map(card=>({...card})),
+    context:scenario?.context||{},
+    createdAt:new Date().toISOString(),
+    source:"Strategy Brain peak-build optimizer"
+  };
+  try{
+    localStorage.setItem(SCENARIO_KEY,JSON.stringify(nextScenario));
+    window.location.href="./scoring-simulator.html";
+  }catch(error){toast("Could not apply the card configuration: "+error.message);}
+}
+
 function startSearch(){
-  if(!scenario||!catalog.length)return toast("Send a valid hand scenario from Scoring Simulator first.");
+  if(!scenario||!catalog.length)return toast("Send a valid reference hand from Scoring Simulator first.");
   if(worker)worker.terminate();
+  const useDeck=Boolean($("#searchDeckCards").checked&&getDeckMetrics(deckState).complete);
   const payload={
     catalog,build,scenario,
+    deckState:useDeck?deckState:null,
+    cardSearch:useDeck,
+    maxCardScenarios:Number($("#cardScenarioCount").value||12),
     slots:Number($("#slotCount").value||5),
     maxEvaluations:Number($("#searchBudget").value||100000),
     topCount:Number($("#resultCount").value||10),
-    refineCount:24,
-    chunkSize:1200
+    refineCount:18,
+    chunkSize:600
   };
   worker=new Worker("./strategy-brain-worker.mjs",{type:"module"});
   $("#startSearch").disabled=true;$("#stopSearch").disabled=false;
   $("#progressWrap").hidden=false;$("#progressBar").style.width="0%";
-  $("#progressTitle").textContent="Preparing candidate pool";
+  $("#progressTitle").textContent="Preparing card and Joker candidate pools";
   $("#progressPercent").textContent="0%";
-  $("#progressCount").textContent="Ranking single-Joker contributions";
+  $("#progressCount").textContent=useDeck?"Sampling card configurations from the confirmed deck":"Preparing the entered-hand search";
   $("#progressTime").textContent="0s";
   worker.onmessage=event=>{
     const message=event.data||{};
@@ -218,13 +253,15 @@ function stopSearch(){
 async function initialize(){
   build=savedValue(BUILD_KEY)||{baseSlots:5,slots:[]};
   scenario=savedValue(SCENARIO_KEY);
+  deckState=savedValue(DECK_STATE_KEY);
+  renderDeckSearchStatus();
   try{
     const response=await fetch("./data/cards.json",{cache:"no-store"});
     if(!response.ok)throw new Error("Could not load data/cards.json.");
     catalog=await response.json();
     renderScenario();refreshCandidatePreview();
     $("#slotCount").value=String(Math.max(1,Math.min(8,Number(build.baseSlots)||5)));
-    if(!scenario?.playedCards?.length)$("#resultsPanel").innerHTML='<div class="empty-results"><div class="empty-symbol">✣</div><div><h2>Enter a hand before searching</h2><p>Strategy Brain needs an actual played hand and run state to calculate damage. It cannot infer missing cards or deck contents.</p><a class="btn btn-outline" href="./scoring-simulator.html">Open Scoring Simulator</a></div></div>';
+    if(!scenario?.playedCards?.length)$("#resultsPanel").innerHTML='<div class="empty-results"><div class="empty-symbol">✣</div><div><h2>Enter a reference hand before searching</h2><p>Strategy Brain needs a scored reference hand and run state. With a confirmed deck snapshot it can then search alternative card configurations.</p><a class="btn btn-outline" href="./scoring-simulator.html">Open Scoring Simulator</a></div></div>';
   }catch(error){
     $("#scenarioStatus").textContent="Setup failed";$("#scenarioStatus").className="pill bad";
     $("#scenarioSummary").textContent=error.message;
@@ -235,6 +272,14 @@ async function initialize(){
   $("#resultsPanel").addEventListener("click",event=>{
     const button=event.target.closest("[data-apply-result]");
     if(button)applyResult(Number(button.dataset.applyResult));
+    const handButton=event.target.closest("[data-apply-hand]");
+    if(handButton)applyCardConfiguration(Number(handButton.dataset.applyHand));
+  });
+  $("#searchDeckCards").addEventListener("change",()=>{
+    if($("#searchDeckCards").checked&&!getDeckMetrics(deckState).complete){
+      $("#searchDeckCards").checked=false;
+      toast("A confirmed Deck Evolution snapshot is required for full-deck card search.");
+    }
   });
   window.addEventListener("beforeunload",()=>worker?.terminate());
 }
