@@ -55,6 +55,30 @@ Big Eater eating Gros Michel is disclosed as a future state change to update aft
 - Targetable consumables refer to the tracked rank/suit cards in the run tracker. If none are tracked, the planner asks you to record the key cards before relying on target advice.
 - Astrology card names/effects are not selectable because a verified Astrology catalog is not present in the current project data. Astrology use can still be forecast for Constellation.
 
+## Deck Evolution model
+
+The Route Planner includes a separate Deck Evolution snapshot stored under `jokermtt-deck-evolution-v1`. It is not the tournament run record and simulating an effect does not mark the live inventory item as consumed or change live money.
+
+A standard 52-card snapshot can be initialized explicitly. Non-standard or already-evolved decks should be corrected in the card editor or imported as JSON. A partial card list is labelled partial and does not override full-deck counters. To use it for full-deck effects, the player must explicitly confirm that every playing card is represented. That confirmation sets the current deck as the baseline and resets modeled event counters; enter historical counters manually if required.
+
+For complete snapshots, the Route Planner:
+- Derives full deck size, Stone Card count, enhanced-card count, playing cards added and destroyed from the modeled deck.
+- Reconciles cards in the saved scoring hand against their original rank/suit identity, then uses the modeled current rank, suit, enhancement, edition and seal.
+- Blocks exact hand scoring if a card in the saved hand is missing from a complete deck snapshot.
+- Uses modeled poker hand levels, including upgrades from Awakening Codex.
+
+Deterministic modeled effects:
+- Prop enhancements: Amplification Blessing, Double Blessing, Golden Deity, Iron Husk, Luck Talisman, Phantom Crown, Prophet's Eye, Sacred Codex, Shattered Mirror, Stone Seal and Zebra.
+- Prop deck mutation: suit conversions, Death Festival destruction, Sprout Mark rank-up, and Metamorphosis.
+- Ghost deck mutation: Blue, Black, Gold, Purple and Red seal application, Mirror duplication, and Awakening Codex hand-level upgrades.
+- Cash-only previews: Greedy Tentacles and Harvest Bell. These display a calculated payout but never change the saved run's money.
+
+Random or incompletely described results are not applied: examples include random Joker creation, random Astrology/Prop creation, random card destruction/addition, Star Wheel editions, Spectrum Brand editions, Moon Phase transformations, and random suit/rank transformations. They remain in the actual inventory list but are labelled unsupported in the Deck Evolution simulator.
+
+Deck card corrections do not change in-game added/destroyed counters. Applying Death Festival or Mirror does update the modeled destruction/addition counter. Removing a card manually asks whether it was actually destroyed. Blue and Purple seal triggers are recorded, but the current scoring engine does not simulate their Astrology/Prop creation, so the route planner warns when those seals exist.
+
+The Deck Evolution snapshot can be exported/imported as JSON. The live run tracker remains unchanged; manually update the actual run after the corresponding game action occurs.
+
 Consumable fit scores are ranking hints, not simulated damage. Random card creation, random destruction, and high-risk Ghost effects require the player to inspect the exact card and in-game target.
 
 ## Survival, E+ and economy inputs
@@ -79,7 +103,7 @@ This is the first run-aware route-planning phase, not an exhaustive 36-stage gam
 - It projects the same entered hand at future Joker states. It is not a forecast of the exact future peak hand.
 - It considers at most one sell-to-buy replacement in a route.
 - It does not exhaustively optimize editions for newly acquired Jokers.
-- It does not yet use every Prop or Ghost as a full executable card-state mutation. Inventory fit and risk labels are guidance, not an exact deck simulator.
+- It supports only the deterministic Prop/Ghost mutations listed above. Random outcomes and Astrology generation are not simulated.
 - Astrology cards are not in the selectable catalog.
 - Unsupported Joker scoring effects continue to block exact score output.
 
