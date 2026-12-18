@@ -59,7 +59,7 @@ Big Eater eating Gros Michel is disclosed as a future state change to update aft
 
 The Route Planner includes a separate Deck Evolution snapshot stored under `jokermtt-deck-evolution-v1`. It is not the tournament run record and simulating an effect does not mark the live inventory item as consumed or change live money.
 
-A standard 52-card snapshot can be initialized explicitly. Non-standard or already-evolved decks should be corrected in the card editor or imported as JSON. A partial card list is labelled partial and does not override full-deck counters. To use it for full-deck effects, the player must explicitly confirm that every playing card is represented. That confirmation sets the current deck as the baseline and resets modeled event counters; enter historical counters manually if required.
+A standard 52-card snapshot can be initialized explicitly. Non-standard or already-evolved decks should be corrected in the card editor or imported as JSON. A partial card list is labelled partial and does not override full-deck counters. To use it for full-deck effects, the player must explicitly confirm that every playing card is represented. That confirmation sets the current deck as the baseline. The player can enter the historical number of playing cards added and destroyed earlier in the run, so Hologram and Rare Killer retain their existing progress.
 
 For complete snapshots, the Route Planner:
 - Derives full deck size, Stone Card count, enhanced-card count, playing cards added and destroyed from the modeled deck.
