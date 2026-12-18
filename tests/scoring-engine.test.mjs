@@ -126,7 +126,7 @@ test("card enhancements and editions are applied in scoring order",()=>{
  assert.equal(result.hand.type,"Pair");
  assert.equal(result.chips,10+10+10+30+50);
  assert.equal(result.mult,2+4+10);
- assert.equal(result.score,100*16);
+ assert.equal(result.score,110*16);
 });
 
 test("Steel held cards multiply the final running Mult",()=>{
