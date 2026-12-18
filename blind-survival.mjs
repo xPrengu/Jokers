@@ -17,6 +17,9 @@ export function simulateBlindSurvival(input={}){
     "Random card/Joker outcomes are sampled with seeded rolls, not analytically averaged. The greedy policy may therefore differ from an optimal human decision."
   ];
   if(!metrics.complete)blockers.push("Confirm a complete Deck Evolution snapshot before running blind survival.");
+  if(metrics.unmodeledSeals)warnings.push(metrics.unmodeledSeals+" Blue/Purple or custom seal card(s) are present. Their downstream creation triggers are not modeled.");
+  if(metrics.unmodeledEnhancements)warnings.push(metrics.unmodeledEnhancements+" custom enhancement(s) are present. Their scoring effects are not modeled.");
+  if(metrics.unmodeledEditions)warnings.push(metrics.unmodeledEditions+" custom edition(s) are present. Their scoring effects are not modeled.");
   const ids=Array.isArray(input.currentHandIds)?input.currentHandIds.map(String):[];
   const unique=[...new Set(ids)];
   if(unique.length!==ids.length)blockers.push("Current hand contains duplicate card selections.");
