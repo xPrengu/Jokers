@@ -3,6 +3,7 @@ import { evaluateHand } from "./scoring-engine.mjs";
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const BUILD_KEY="jokermtt-build-lab-v1";
+const SCENARIO_KEY="jokermtt-strategy-scenario-v1";
 const RANKS=["A","K","Q","J","10","9","8","7","6","5","4","3","2"];
 const SUITS=["Spades","Hearts","Clubs","Diamonds"];
 const ENHANCEMENTS=["Base","Score","Mult","Lucky","Glass","Steel","Gold","Stone","Wild","Shadow","Quantum","Tump","Beast Tamer","Other"];
@@ -216,6 +217,16 @@ function bindEvents(){
     if(level)level.hidden=event.target.value!=="Beast Tamer";
   });
   $("#simulate").addEventListener("click",simulate);
+  $("#sendToBrain").addEventListener("click",()=>{
+    try{
+      const playedCards=readCardRows($("#playedCards"));
+      const heldCards=readCardRows($("#heldCards"));
+      if(!playedCards.length)return toast("Add at least one played card first.");
+      const scenario={playedCards,heldCards,context:readContext(),createdAt:new Date().toISOString()};
+      localStorage.setItem(SCENARIO_KEY,JSON.stringify(scenario));
+      window.location.href="./strategy-brain.html";
+    }catch(error){toast(error.message);}
+  });
   $("#resetScenario").addEventListener("click",resetScenario);
 }
 async function initialize(){
