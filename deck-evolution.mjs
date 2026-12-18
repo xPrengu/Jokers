@@ -30,6 +30,7 @@ export function createStandardDeckState(){
   for(const suit of DECK_SUITS)for(const rank of DECK_RANKS){
     cards.push({
       instanceId:"base-"+suit.toLowerCase()+"-"+rank,
+      originRank:rank,originSuit:suit,
       rank,suit,enhancement:"Base",edition:"Base",seal:"None",level:1
     });
   }
@@ -44,6 +45,8 @@ export function normalizeDeckState(input){
   const fallback=createEmptyDeckState();
   const cards=Array.isArray(input.cards)?input.cards.slice(0,MAX_DECK_CARDS).map((card,index)=>({
     instanceId:String(card.instanceId||card.id||("deck-import-"+(index+1))),
+    originRank:DECK_RANKS.includes(card.originRank)?card.originRank:(DECK_RANKS.includes(card.rank)?card.rank:null),
+    originSuit:DECK_SUITS.includes(card.originSuit)?card.originSuit:(DECK_SUITS.includes(card.suit)?card.suit:null),
     rank:DECK_RANKS.includes(card.rank)?card.rank:null,
     suit:DECK_SUITS.includes(card.suit)?card.suit:null,
     enhancement:allowed(card.enhancement,DECK_ENHANCEMENTS,"Base"),
@@ -83,14 +86,19 @@ export function normalizeDeckState(input){
 
 export function getDeckMetrics(input){
   const state=normalizeDeckState(input);
+  const complete=state.initialized&&state.baselineCount>0;
+  const trackedStoneCards=state.cards.filter(card=>card.enhancement==="Stone").length;
+  const trackedEnhancedCards=state.cards.filter(card=>card.enhancement!=="Base").length;
   return {
-    initialized:state.initialized,
-    fullDeckSize:state.cards.length,
-    stoneCardsInDeck:state.cards.filter(card=>card.enhancement==="Stone").length,
-    enhancedCardsInDeck:state.cards.filter(card=>card.enhancement!=="Base").length,
+    initialized:state.initialized,complete,
+    fullDeckSize:complete?state.cards.length:null,
+    trackedCardCount:state.cards.length,
+    stoneCardsInDeck:complete?trackedStoneCards:null,
+    enhancedCardsInDeck:complete?trackedEnhancedCards:null,
+    trackedStoneCards,trackedEnhancedCards,
     unmodeledSeals:state.cards.filter(card=>["Blue","Purple"].includes(card.seal)).length,
-    cardsAddedCurrent:state.stats.cardsAddedTotal,
-    cardsDestroyedCurrent:state.stats.cardsDestroyedTotal,
+    cardsAddedCurrent:complete?state.stats.cardsAddedTotal:null,
+    cardsDestroyedCurrent:complete?state.stats.cardsDestroyedTotal:null,
     handLevels:{...state.handLevels},
     cards:state.cards.length
   };
@@ -107,7 +115,7 @@ export function addDeckCard(input,cardInput){
   const id=String(cardInput.instanceId||("manual-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));
   if(state.cards.some(card=>card.instanceId===id))throw new Error("That card ID already exists.");
   state.cards.push({
-    instanceId:id,rank,suit,
+    instanceId:id,originRank:rank,originSuit:suit,rank,suit,
     enhancement,
     edition:allowed(cardInput.edition,DECK_EDITIONS,"Base"),
     seal:allowed(cardInput.seal,DECK_SEALS,"None"),
@@ -283,7 +291,7 @@ export function previewConsumable(cardId,selectedIds=[],deckInput,runContext={})
     changes.push("Joker sell-value total: $"+total+"; Harvest Bell payout: $"+moneyAfter+".");
   }
   state.cards=cards;
-  state.initialized=true;
+  if(state.cards.length)state.initialized=true;
   state.usedInventoryKeys.push(keyFor(cardId,runContext.inventoryIndex));
   if(cardId.startsWith("prop-"))state.lastPropOrAstrologyId=cardId;
   withHistory(state,{
@@ -294,6 +302,48 @@ export function previewConsumable(cardId,selectedIds=[],deckInput,runContext={})
     supported:true,cardId,cardName:rule.name,changes,notes,moneyAfter,
     deckState:state,metrics:getDeckMetrics(state),
     targets:selected.map(card=>({instanceId:card.instanceId,label:cardLabel(card)}))
+  };
+}
+
+export function reconcileScenarioWithDeck(scenario,deckInput){
+  const state=normalizeDeckState(deckInput);
+  if(!scenario||!Array.isArray(scenario.playedCards))return {
+    scenario,matched:0,missing:[],complete:state.initialized&&state.baselineCount>0
+  };
+  const used=new Set();
+  const missing=[];
+  let matched=0;
+  const mapCard=card=>{
+    const byInstance=state.cards.find(item=>item.instanceId===card.instanceId&&!used.has(item.instanceId));
+    const byOrigin=state.cards.find(item=>
+      !used.has(item.instanceId)&&item.originRank===(card.rank||null)&&item.originSuit===(card.suit||null)
+    );
+    const byCurrent=state.cards.find(item=>
+      !used.has(item.instanceId)&&item.rank===(card.rank||null)&&item.suit===(card.suit||null)
+    );
+    const deckCard=byInstance||byOrigin||byCurrent;
+    if(!deckCard){missing.push(card.instanceId||((card.rank||"Stone")+"-"+(card.suit||"")));return card;}
+    used.add(deckCard.instanceId);matched++;
+    return {
+      ...card,rank:deckCard.rank,suit:deckCard.suit,
+      enhancement:deckCard.enhancement,edition:deckCard.edition,
+      seal:deckCard.seal,level:deckCard.level,
+      faceDown:deckCard.faceDown,debuffed:deckCard.debuffed,
+      deckInstanceId:deckCard.instanceId
+    };
+  };
+  const result={
+    ...scenario,
+    playedCards:scenario.playedCards.map(mapCard),
+    heldCards:(scenario.heldCards||[]).map(mapCard),
+    context:{
+      ...(scenario.context||{}),
+      handLevels:{...state.handLevels,...(scenario.context?.handLevels||{})}
+    }
+  };
+  return {
+    scenario:result,matched,missing,
+    complete:state.initialized&&state.baselineCount>0
   };
 }
 
