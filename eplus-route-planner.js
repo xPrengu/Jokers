@@ -409,7 +409,7 @@ function handleDeckCardActions(event){
     }catch(error){showDeckOperation(error.message,"warning");}
   }
   if(event.target.matches("[data-deck-target]"))updateDeckTargetCount();
-  if(event.target.matches("[data-current-hand],[data-discard-target]"))handleBlindCardSelection(event);
+  if(event.type==="change"&&event.target.matches("[data-current-hand],[data-discard-target]"))handleBlindCardSelection(event);
 }
 
 function renderScenarioStatus(){
