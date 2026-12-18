@@ -39,14 +39,14 @@ const SUPPORTED_JOKERS = new Set([
   "joker-hat-trick","joker-refrigerator","joker-driver-s-license","joker-stuntman",
   "joker-the-tribe","joker-the-order","joker-the-family","joker-the-trio","joker-the-duo",
   "joker-hologram","joker-diamond-joker","joker-killer-rare","joker-rainbow-island",
-  "joker-four-stroke-engine","joker-edition-joker"
+  "joker-four-stroke-engine","joker-edition-joker","joker-three-sword-style","joker-ouroboros"
 ]);
 
 const STATE_ONLY_JOKERS = new Set([
   "joker-magician","joker-star-wish","joker-astronomer","joker-cartomancer",
   "joker-merry-andy","joker-certificate","joker-trading-card","joker-luchador",
   "joker-marble-joker","joker-invisible-joker","joker-chicot","joker-perkeo",
-  "joker-transform","joker-ouroboros","joker-continuous-strike"
+  "joker-transform","joker-continuous-strike"
 ]);
 
 const FOOD_JOKERS = new Set([
@@ -124,9 +124,6 @@ export function evaluateHand(input = {}) {
     if (!["Stone","Wild"].includes(card.enhancement) && !VALID_SUITS.includes(card.suit) && !card.debuffed) {
       blockers.push(cardLabel(card) + " has an unrecognized suit: " + card.suit + ".");
     }
-    if (card.enhancement === "Tump" && !card.debuffed) {
-      blockers.push("Tump Card scoring is not implemented because its exact scoring condition and bonuses are not transcribed in the verified catalog.");
-    }
     if (card.enhancement === "Other" && !card.debuffed) {
       blockers.push("A card uses the generic Other enhancement; select its exact enhancement before calculating.");
     }
@@ -136,20 +133,8 @@ export function evaluateHand(input = {}) {
     if (!["None","Red","Blue","Gold","Purple","Black"].includes(card.seal) && !card.debuffed) {
       blockers.push("Unrecognized seal: " + card.seal + ".");
     }
-    if (card.seal === "Gold" && !card.debuffed) {
-      blockers.push("Gold Seal has a source screenshot but its exact effect is not transcribed; the engine will not guess its scoring effect.");
-    }
-    if (card.seal === "Black" && !card.debuffed) {
-      blockers.push("Black Seal's exact retrigger probability/effect is not transcribed; the engine will not guess.");
-    }
   }
 
-  if (hasJoker("joker-three-sword-style")) {
-    blockers.push("Three-Sword Style changes every hand into Three of a Kind and grants three hand levels; its exact scoring-card selection behavior is not verified.");
-  }
-  if (hasJoker("joker-ouroboros") && playedCards.length === 5) {
-    blockers.push("Ouroboros changes the last card's treatment when five cards are played; its exact scoring order is not verified.");
-  }
   if (hasJoker("joker-yorick")) {
     blockers.push("Yorick's source transcription contains ambiguous threshold notation (20[0] and 100[0]); enter a verified effect before scoring.");
   }
@@ -178,6 +163,16 @@ export function evaluateHand(input = {}) {
     fourFingers, smeared, sailorMoon, pareidolia,
     twoPairOverride:hasJoker("joker-two-pair")
   });
+  const nativeHandType = hand.type;
+  const threeSwordStyle = hasJoker("joker-three-sword-style");
+  if (threeSwordStyle) {
+    hand.nativeType = nativeHandType;
+    hand.type = "Three of a Kind";
+    hand.flags = {
+      flush:false, straight:false, pair:true, twoPair:false,
+      threeOfKind:true, fourOfKind:false, rankGroups:hand.flags.rankGroups
+    };
+  }
   if (hasJoker("joker-continuous-strike") && context.roundNumber === 1 && hand.type === "Four of a Kind") {
     blockers.push("Continuous Strike's 'first round' growth timing and when its X Mult increase applies are not sufficiently specified.");
   }
@@ -186,13 +181,25 @@ export function evaluateHand(input = {}) {
     return resultObject({complete:false,blockers,warnings,trace,randomOutcomes,destroyedCards,moneyEarned,chips:0,mult:0,partialScore:null,hand:null,jokerOrder:jokerSlots.map(s=>s.card?.name||s.cardId)});
   }
 
-  const level = Math.max(1,Math.floor(Number(context.handLevels[hand.type] ?? context.handLevel) || 1));
+  const baseLevel = Math.max(1,Math.floor(Number(context.handLevels[hand.type] ?? context.handLevel) || 1));
+  const level = baseLevel + (threeSwordStyle ? 3 : 0);
   const handBase = BASE_HANDS[hand.type];
   chips = handBase.chips + (level-1)*handBase.chipStep;
   mult = handBase.mult + (level-1)*handBase.multStep;
   addTrace(trace,"Poker hand base",hand.type + " level " + level,{chips,mult});
 
-  const scoringCards = uniqueCards([...hand.scoringCards,...playedCards.filter(card=>card.enhancement==="Stone")]);
+  let scoringCards = uniqueCards([...hand.scoringCards,...playedCards.filter(card=>card.enhancement==="Stone")]);
+  const playedOrder = new Map(playedCards.map((card,index)=>[card.instanceId,index]));
+  scoringCards.sort((a,b)=>(playedOrder.get(a.instanceId)??999)-(playedOrder.get(b.instanceId)??999));
+  const ouroborosApplied = hasJoker("joker-ouroboros") && playedCards.length === 5;
+  if (ouroborosApplied) {
+    const lastPlayed = playedCards[playedCards.length-1];
+    const lastIndex = scoringCards.findIndex(card=>card.instanceId===lastPlayed.instanceId);
+    if (lastIndex > 0) scoringCards = [scoringCards[lastIndex],...scoringCards.slice(0,lastIndex),...scoringCards.slice(lastIndex+1)];
+  }
+  const tumpEligible = [...playedCards,...heldCards].every(card =>
+    card.debuffed || card.enhancement === "Base" || card.enhancement === "Tump"
+  );
   const scoringIds = new Set(scoringCards.map(card=>card.instanceId));
   const faceFor = card => pareidolia || FACE_RANKS.has(effectiveRank(card,sailorMoon));
   const suitGroup = card => normalizeSuitGroup(card,smeared);
@@ -222,8 +229,12 @@ export function evaluateHand(input = {}) {
     const repeats = 1 + (card.seal === "Red" ? 1 : 0) +
       (sockAndBuskin && isFace ? 1 : 0) +
       (fourStroke && FOUR_STROKE_RANKS.has(effectiveRank(card,sailorMoon)) ? 1 : 0) + randomExtra;
+    let queuedTriggers = repeats;
+    let trigger = 0;
+    let blackSealExtraTriggers = 0;
 
-    for (let trigger=1;trigger<=repeats;trigger++) {
+    while (trigger < queuedTriggers) {
+      trigger++;
       const beforeChips=chips, beforeMult=mult;
       const rank=effectiveRank(card,sailorMoon);
       const rankChips=card.enhancement==="Stone" ? 50 : (RANK_VALUES[rank] || 0);
@@ -238,6 +249,18 @@ export function evaluateHand(input = {}) {
       }
       if (card.enhancement==="Glass") { mult*=2; detail += ", X2 Glass Mult"; }
       if (card.enhancement==="Beast Tamer" && Number(card.level || 1)===1) { mult*=1.5; detail += ", X1.5 Beast Tamer Mult"; }
+      if (card.enhancement==="Tump" && tumpEligible) {
+        chips+=50; mult+=20; mult*=2;
+        detail += ", Tump +50 Scores, +20 Mult, X2 Mult";
+      } else if (card.enhancement==="Tump") {
+        detail += ", Tump bonus inactive because another enhancement type is present";
+      }
+
+      if (card.seal==="Gold") {
+        const gold = trigger===1 ? 3 : 1;
+        moneyEarned += gold;
+        detail += ", Gold Seal +$" + gold;
+      }
 
       const edition=EDITION_EFFECTS[card.edition] || {};
       if (edition.chips) { chips+=edition.chips; detail += ", +" + edition.chips + " Foil"; }
@@ -258,8 +281,15 @@ export function evaluateHand(input = {}) {
       }
       addTrace(trace,cardLabel(card)+" trigger "+trigger,detail,{
         chipsDelta:round4(chips-beforeChips),multDelta:round4(mult-beforeMult),
-        chips,mult,triggerCount:repeats,retriggerSources:repeatReasons
+        chips,mult,triggerCount:queuedTriggers,retriggerSources:repeatReasons
       });
+
+      if (card.seal==="Black" && blackSealExtraTriggers < 3 &&
+          chance(rng,0.25,"Black Seal: 1/4 chance to retrigger (maximum 3 extra)",card,randomOutcomes)) {
+        blackSealExtraTriggers++;
+        queuedTriggers++;
+        if (!repeatReasons.includes("Black Seal")) repeatReasons.push("Black Seal");
+      }
     }
 
     if (card.enhancement==="Glass" && chance(rng,0.25,"Glass Card: 1/4 chance to self-destruct after scoring",card,randomOutcomes)) {
@@ -420,6 +450,8 @@ export function evaluateHand(input = {}) {
   const score=Math.floor(chips*mult);
   const finalWarnings=[...warnings];
   if (randomOutcomes.length) finalWarnings.push("This score uses sampled outcomes for chance-based effects. It is a simulation result, not a guaranteed future roll.");
+  if (threeSwordStyle) finalWarnings.push("Three-Sword Style overrides the poker-hand label to Three of a Kind and adds three levels; the original hand's normally selected scoring-card subset is retained.");
+  if (ouroborosApplied) finalWarnings.push("Ouroboros moves the final played card to the front of the scoring-trigger order when five cards are played.");
   if (jokerSlots.some(slot=>STATE_ONLY_JOKERS.has(slot.cardId))) {
     finalWarnings.push("State-only Jokers are treated as already reflected in the entered hand, hand levels, deck counts, or run state; their dealing/economy/shop effects are not re-simulated here.");
   }
@@ -429,7 +461,7 @@ export function evaluateHand(input = {}) {
 
   return resultObject({
     complete:blockers.length===0,blockers,warnings:finalWarnings,trace,randomOutcomes,destroyedCards,
-    moneyEarned,chips,mult,score,hand:{type:hand.type,level,scoringCardIds:scoringCards.map(card=>card.instanceId),
+    moneyEarned,chips,mult,score,hand:{type:hand.type,nativeType:nativeHandType,level,scoringCardIds:scoringCards.map(card=>card.instanceId),
       playedCardCount:playedCards.length,scoringCardCount:scoringIds.size,flags:hand.flags},
     jokerOrder:jokerSlots.map(slot=>slot.card?.name||slot.cardId),
     retriggeredCards:trace.filter(item=>item.event.includes("trigger")).map(item=>item.event),
