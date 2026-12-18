@@ -259,26 +259,84 @@ function packAdvice(runState,catalogById,lineup){
   }
   return {known,unknown};
 }
+function applyForecastContext(nowContext,forecastInput,projectedStates){
+  const forecast={...DEFAULT_FORECAST,...forecastInput};
+  return {
+    ...nowContext,
+    jokerStates:projectedStates,
+    propsUsed:nowContext.propsUsed+i(forecast.propUses),
+    astrologyUses:nowContext.astrologyUses+i(forecast.astrologyUses),
+    stoneCardsInDeck:nowContext.stoneCardsInDeck+i(forecast.stoneCardsAdded),
+    enhancedCardsInDeck:nowContext.enhancedCardsInDeck+i(forecast.enhancedCardsAdded),
+    cardsAddedToDeck:nowContext.cardsAddedToDeck+i(forecast.cardsAdded),
+    cardsDestroyedTotal:nowContext.cardsDestroyedTotal+i(forecast.cardsDestroyed),
+    cardsDiscardedTotal:nowContext.cardsDiscardedTotal+i(forecast.discards),
+    deckSize:Math.max(1,nowContext.deckSize+i(forecast.cardsAdded)-i(forecast.cardsDestroyed))
+  };
+}
+
+const MULTIPLIER_FIRST_IDS=new Set([
+  "joker-cavendish","joker-showhand","joker-acrobat","joker-trapeze-artist",
+  "joker-ride-the-bus","joker-stuntman","joker-the-tribe","joker-the-order",
+  "joker-the-family","joker-the-trio","joker-the-duo","joker-hologram",
+  "joker-diamond-joker","joker-killer-rare","joker-rainbow-island",
+  "joker-fortune-teller","joker-constellation","joker-driver-s-license"
+]);
+function orderTier(slot,catalogById){
+  if(slot.cardId==="joker-edition-joker")return 9;
+  if(MULTIPLIER_FIRST_IDS.has(slot.cardId))return 5;
+  const card=catalogById.get(slot.cardId);
+  const description=String(card?.description||"");
+  if(/X\\s*[0-9.]+\\s*Mult|X\\s*[0-9.]+\\s*Scores/i.test(description))return 5;
+  if(card?.rarity==="Uncommon")return 2;
+  return 1;
+}
+function canonicalLineupOrder(lineup,catalogById){
+  return [...lineup].sort((a,b)=>orderTier(a,catalogById)-orderTier(b,catalogById));
+}
+function allOrders(lineup,catalogById){
+  if(lineup.length>5){
+    const candidates=[lineup, [...lineup].reverse(), canonicalLineupOrder(lineup,catalogById)];
+    const seen=new Set();
+    return candidates.filter(order=>{
+      const key=order.map(slot=>slot.cardId+"@"+slot.edition).join("|");
+      if(seen.has(key))return false;seen.add(key);return true;
+    });
+  }
+  const results=[];
+  const walk=(remaining,chosen)=>{
+    if(!remaining.length){results.push(chosen);return;}
+    for(let index=0;index<remaining.length;index++){
+      walk([...remaining.slice(0,index),...remaining.slice(index+1)],[...chosen,remaining[index]]);
+    }
+  };
+  walk([...lineup],[]);
+  return results;
+}
+function bestScoringOrder(lineup,catalog,scenario,context){
+  let best={lineup,result:null};
+  const catalogById=new Map(catalog.map(card=>[card.id,card]));
+  for(const order of allOrders(lineup,catalogById)){
+    const result=evaluateLineup(order,catalog,scenario,context);
+    if(result.complete&&(!best.result||result.score>best.result.score))best={lineup:order,result};
+    else if(!best.result)best={lineup:order,result};
+  }
+  return best;
+}
+
 function routeCandidate({selected,replaceSlot,owned,runState,scenario,catalog,settings,forecastInput,requiredScore,ePlusTarget,baseScore}){
   const sellValue=replaceSlot?n(replaceSlot.sellValue):0;
   const price=selected.reduce((sum,item)=>sum+n(item.price),0);
   const moneyAfter=n(runState.money)+sellValue-price;
   if(moneyAfter<0)return null;
-  const lineup=owned.filter(slot=>!replaceSlot||slot.slotIndex!==replaceSlot.slotIndex)
-    .map(slot=>({cardId:slot.cardId,edition:slot.edition||"Base"}));
-  for(const item of selected)lineup.push({cardId:item.card.id,edition:"Base"});
+  const lineup=canonicalLineupOrder([
+    ...owned.filter(slot=>!replaceSlot||slot.slotIndex!==replaceSlot.slotIndex).map(slot=>({cardId:slot.cardId,edition:slot.edition||"Base"})),
+    ...selected.map(item=>({cardId:item.card.id,edition:"Base"}))
+  ],new Map(catalog.map(card=>[card.id,card])));
   const nowContext=currentContext(runState,scenario,settings,moneyAfter);
   const now=evaluateLineup(lineup,catalog,scenario,nowContext);
   const scaling=projectScaling(lineup,catalog,nowContext,forecastInput,runState);
-  const projectedContext={...nowContext,jokerStates:scaling.projectedStates};
-  projectedContext.propsUsed+=i(forecastInput.propUses);
-  projectedContext.astrologyUses+=i(forecastInput.astrologyUses);
-  projectedContext.stoneCardsInDeck+=i(forecastInput.stoneCardsAdded);
-  projectedContext.enhancedCardsInDeck+=i(forecastInput.enhancedCardsAdded);
-  projectedContext.cardsAddedToDeck+=i(forecastInput.cardsAdded);
-  projectedContext.cardsDestroyedTotal+=i(forecastInput.cardsDestroyed);
-  projectedContext.cardsDiscardedTotal+=i(forecastInput.discards);
-  projectedContext.deckSize=Math.max(1,projectedContext.deckSize+i(forecastInput.cardsAdded)-i(forecastInput.cardsDestroyed));
+  const projectedContext=applyForecastContext(nowContext,forecastInput,scaling.projectedStates);
   const future=evaluateLineup(scaling.projectedLineup,catalog,scenario,projectedContext);
   const reserve=getPlanningReserve(runState);
   const actions=[];
@@ -295,7 +353,7 @@ function routeCandidate({selected,replaceSlot,owned,runState,scenario,catalog,se
   const reachesEplus=ePlusTarget!==null&&future.complete?future.score>=ePlusTarget:null;
   return {
     id:actions.map(action=>action.type+":"+action.name).join("|")||"save",
-    actions,lineup,
+    actions,lineup,projectedLineup:scaling.projectedLineup,
     currentScore:now.complete?now.score:null,
     projectedScore:future.complete?future.score:null,
     chips:now.complete?now.chips:null,mult:now.complete?now.mult:null,
@@ -312,6 +370,35 @@ function routeCandidate({selected,replaceSlot,owned,runState,scenario,catalog,se
     risk,strategyScore
   };
 }
+function refineRouteOrder(route,runState,scenario,catalog,settings,forecastInput){
+  const nowContext=currentContext(runState,scenario,settings,route.moneyAfter);
+  const currentBest=bestScoringOrder(route.lineup,catalog,scenario,nowContext);
+  route.lineup=currentBest.lineup;
+  route.currentScore=currentBest.result?.complete?currentBest.result.score:null;
+  route.chips=currentBest.result?.complete?currentBest.result.chips:null;
+  route.mult=currentBest.result?.complete?currentBest.result.mult:null;
+  route.currentStatus=currentBest.result?.complete?"exact":"blocked";
+  route.currentBlockers=currentBest.result?.blockers||[];
+  route.currentWarnings=currentBest.result?.warnings||[];
+  const scaling=projectScaling(route.lineup,catalog,nowContext,forecastInput,runState);
+  route.scaling=scaling.details;
+  route.brokenJokers=scaling.brokenIds;
+  route.projectedWarnings=scaling.warnings;
+  route.projectedLineup=scaling.projectedLineup;
+  const futureContext=applyForecastContext(nowContext,forecastInput,scaling.projectedStates);
+  const futureBest=bestScoringOrder(route.projectedLineup,catalog,scenario,futureContext);
+  route.projectedLineup=futureBest.lineup;
+  route.projectedScore=futureBest.result?.complete?futureBest.result.score:null;
+  route.projectedStatus=futureBest.result?.complete?"projected":"blocked";
+  route.projectedBlockers=futureBest.result?.blockers||[];
+  const selectedIds=route.lineup.map(slot=>slot.cardId);
+  const beforeOrder=route.actions.some(action=>action.type==="buy"||action.type==="milestone")
+    ?route.actions.filter(action=>action.type==="buy"||action.type==="milestone").map(action=>action.id)
+    :null;
+  route.orderRefinement=route.lineup.length<=5?"All orders tested for this route.":"Canonical, current and reverse orders compared (larger build).";
+  return route;
+}
+
 function compareRoutes(a,b,requiredScore,ePlusTarget){
   if(requiredScore!==null){
     const aa=a.passesBlind===true?1:a.passesBlind===false?0:-1;
@@ -377,7 +464,9 @@ export function buildEPlusRoutePlan({
     const key=row.lineup.map(slot=>slot.cardId+"@"+slot.edition).sort().join("|")+"::"+row.actions.filter(action=>action.type==="sell").map(action=>action.name).join(",");
     if(!unique.has(key))unique.set(key,row);
   }
-  const ranked=[...unique.values()].sort((a,b)=>compareRoutes(a,b,requiredScore,ePlusTarget));
+  let ranked=[...unique.values()].sort((a,b)=>compareRoutes(a,b,requiredScore,ePlusTarget));
+  for(const route of ranked.slice(0,12))refineRouteOrder(route,runState,scenario,cards,settings,forecast);
+  ranked.sort((a,b)=>compareRoutes(a,b,requiredScore,ePlusTarget));
   const supported=new Set(getSupportedJokerIds());
   const unsupported=actual.filter(row=>row.card&&!supported.has(row.cardId))
     .map(row=>({id:row.cardId,name:row.card.name,reason:"No verified hand-scoring adapter is available yet."}));
