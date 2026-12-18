@@ -51,7 +51,6 @@ jobs:
           node --check strategy-brain.mjs
           node --check strategy-brain-worker.mjs
           node --check eplus-route-engine.mjs
-          node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < build-lab.js
           node --input-type=module --check < scoring-simulator.js
           node --input-type=module --check < strategy-brain.js
