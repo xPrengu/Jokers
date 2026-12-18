@@ -286,6 +286,8 @@ function chooseDiscardAction({hand,state,options,input,handSize,maxPlay,discards
       trialState.discardPile.push(...discarded.map(cloneCard));
       const remaining=hand.filter(card=>!discardIds.includes(card.instanceId)).map(cloneCard);
       const rng=mulberry32(seed+candidateIndex*65537+rollout*104729+count*8191);
+      // Candidate evaluation samples a fresh hidden draw order; it must not peek at the trial's future deck order.
+      shuffle(trialState.drawPile,rng);
       remaining.push(...drawCards(trialState,count,rng));
       const result=bestMaxPlay(remaining,input,seed+candidateIndex*65537+rollout*104729+count*8191+97);
       if(!result.complete)return {complete:false,blockers:result.blockers};
@@ -342,6 +344,8 @@ function choosePlayWithLookahead({options,hand,state,handSize,maxPlay,common,tur
     nextState.discardPile.push(...candidate.playedCards.map(cloneCard));
     const nextHand=hand.filter(card=>!candidate.playedCards.some(played=>played.instanceId===card.instanceId)).map(cloneCard);
     const rng=mulberry32(seed+index*104729+49999);
+    // Re-randomize the hidden pile for the lookahead sample instead of using the trial's future draw order.
+    shuffle(nextState.drawPile,rng);
     nextHand.push(...drawCards(nextState,Math.max(0,handSize-nextHand.length),rng));
     const nextInput=turnInput(common,turn+1,handsRemaining);
     const next=bestMaxPlay(nextHand,nextInput,seed+index*104729+65537);
