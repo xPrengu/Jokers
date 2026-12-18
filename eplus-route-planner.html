@@ -138,6 +138,27 @@
         </details>
       </section>
 
+      <section class="panel blind-survival-panel">
+        <div class="section-heading">
+          <div><p class="eyebrow">MONTE CARLO · DRAW & SURVIVAL</p><h2>Blind Survival & Draw Simulation</h2><p class="hint">Select your actual current hand in Deck Evolution, mark any cards you are considering discarding, then estimate the chance of clearing the next Blind.</p></div>
+          <span class="pill">SIMULATION</span>
+        </div>
+        <div class="blind-input-grid">
+          <label class="field"><span>NEXT BLIND SCORE REQUIREMENT</span><input id="blindTarget" type="number" min="1" step="any" placeholder="Enter visible Blind target"></label>
+          <label class="field"><span>HANDS REMAINING</span><input id="blindHandsRemaining" type="number" min="1" max="10" step="1" value="4"></label>
+          <label class="field"><span>DISCARDS REMAINING</span><input id="blindDiscardsRemaining" type="number" min="0" max="5" step="1" value="3"></label>
+          <label class="field"><span>MONTE CARLO TRIALS</span><select id="blindTrials"><option value="100">100 · Fast</option><option value="250" selected>250 · Balanced</option><option value="500">500 · More stable</option><option value="1000">1,000 · Slower</option></select></label>
+        </div>
+        <label class="field blind-boss-note"><span>BOSS BLIND RESTRICTION (REFERENCE ONLY)</span><input id="bossRestrictionNote" type="text" maxlength="160" placeholder="e.g. Hearts debuffed / face cards debuffed / hand type restricted"><small>Custom Boss Blind rules are not automatically interpreted. Apply known card debuffs or face-down states in the deck editor; this note is not a scoring modifier.</small></label>
+        <div class="blind-selection-summary">
+          <span id="currentHandSelectionCount">0 / 8 current-hand cards selected</span>
+          <span id="discardSelectionCount">0 discard targets selected</span>
+        </div>
+        <button class="btn btn-primary" id="simulateBlindSurvival" type="button">Simulate Blind survival</button>
+        <div class="blind-results" id="blindResults" aria-live="polite"><div class="empty-small">Select your current hand cards below and enter the next Blind target to begin.</div></div>
+        <p class="deck-note">Model policy: greedily chooses the highest-scoring supported play, keeps unplayed cards, and draws replacements from the remaining deck. Only the selected first-hand discard is compared with keeping the hand. Later discard decisions and dynamic Joker growth are not simulated.</p>
+      </section>
+
       <section class="panel forecast-panel">
         <div class="section-heading"><div><p class="eyebrow">FUTURE EVENT ASSUMPTIONS</p><h2>Project scaling through the remaining run</h2><p class="hint">These are user-entered event totals, not probabilities. For Magic Mask, count only discards during its remaining active rounds.</p></div><span class="pill">SCENARIO INPUT</span></div>
         <div class="forecast-grid">
