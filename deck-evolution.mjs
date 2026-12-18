@@ -126,14 +126,55 @@ export function addDeckCard(input,cardInput){
   return state;
 }
 
-export function removeDeckCard(input,instanceId){
+export function markDeckSnapshotComplete(input){
+  const state=normalizeDeckState(input);
+  if(!state.cards.length)throw new Error("Add or import cards before confirming a full deck snapshot.");
+  state.initialized=true;
+  state.baselineCount=state.cards.length;
+  state.stats={cardsAddedTotal:0,cardsDestroyedTotal:0};
+  state.history.push({
+    action:"Full-deck snapshot confirmed",
+    changes:["Marked "+state.cards.length+" modeled cards as the complete current deck."],
+    note:"Deck event counters were reset to zero. Enter historical totals manually if they are needed for the current run."
+  });
+  state.history=state.history.slice(-60);
+  return state;
+}
+
+export function updateDeckCard(input,instanceId,changes={}){
+  const state=normalizeDeckState(input);
+  const index=state.cards.findIndex(card=>card.instanceId===instanceId);
+  if(index<0)throw new Error("The selected deck card no longer exists.");
+  const current=state.cards[index];
+  const enhancement=allowed(changes.enhancement??current.enhancement,DECK_ENHANCEMENTS,"Base");
+  const rank=enhancement==="Stone"?null:allowed(changes.rank??current.rank,DECK_RANKS,null);
+  const suit=enhancement==="Stone"?null:allowed(changes.suit??current.suit,DECK_SUITS,null);
+  if(enhancement!=="Stone"&&!rank)throw new Error("Choose a valid rank.");
+  if(enhancement!=="Stone"&&!suit)throw new Error("Choose a valid suit.");
+  state.cards[index]={
+    ...current,rank,suit,enhancement,
+    edition:allowed(changes.edition??current.edition,DECK_EDITIONS,"Base"),
+    seal:allowed(changes.seal??current.seal,DECK_SEALS,"None"),
+    level:Math.max(1,Math.floor(Number(changes.level??current.level)||1))
+  };
+  state.history.push({
+    action:"Manual card correction",
+    changes:[cardLabel(current)+" → "+cardLabel(state.cards[index])],
+    note:"Edited the modeled card without changing in-game added or destroyed counters."
+  });
+  state.history=state.history.slice(-60);
+  return state;
+}
+
+export function removeDeckCard(input,instanceId,{countAsDestroyed=false}={}){
   const state=normalizeDeckState(input);
   const index=state.cards.findIndex(card=>card.instanceId===instanceId);
   if(index<0)throw new Error("The selected deck card no longer exists.");
   const [removed]=state.cards.splice(index,1);
+  if(countAsDestroyed)state.stats.cardsDestroyedTotal++;
   state.history.push({
-    action:"Manual deck correction",card:cardLabel(removed),
-    note:"Removed from the modeled snapshot only. Manual corrections do not increment the in-game destruction counter."
+    action:countAsDestroyed?"Recorded card destruction":"Manual deck correction",card:cardLabel(removed),
+    note:countAsDestroyed?"Card removed and counted as an in-game destruction.":"Removed from the modeled snapshot only. Manual corrections do not increment the in-game destruction counter."
   });
   state.history=state.history.slice(-60);
   return state;
