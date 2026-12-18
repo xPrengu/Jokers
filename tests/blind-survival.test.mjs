@@ -35,7 +35,24 @@ test("selected discards are compared against keeping the current hand",()=>{
  assert.equal(result.complete,true);
  assert.equal(result.selected.complete,true);
  assert.equal(result.selectedDiscardCount,2);
- assert.ok(["keep","selected-discard"].includes(result.recommendation));
+ assert.ok(["keep","selected-discard","suggested-discard"].includes(result.recommendation));
+ assert.ok(result.suggested);
+ assert.ok(result.suggested.complete);
+});
+test("discard advisor produces a bounded first-hand suggestion from scoring combinations",()=>{
+ const result=simulateBlindSurvival(input());
+ assert.equal(result.complete,true);
+ assert.ok(result.suggestedDiscardIds.length<=3);
+ assert.ok(result.suggestedDiscardIds.every(id=>firstEight.includes(id)));
+ assert.ok(result.suggested);
+ assert.equal(result.suggested.complete,true);
+ assert.equal(result.suggestedDiscardRanks.length,8);
+});
+test("discard advisor suggestions are repeatable with the same seed",()=>{
+ const first=simulateBlindSurvival(input({trials:25}));
+ const second=simulateBlindSurvival(input({trials:25}));
+ assert.deepEqual(first.suggestedDiscardIds,second.suggestedDiscardIds);
+ assert.equal(first.suggested?.averageTotalScore,second.suggested?.averageTotalScore);
 });
 test("entered hand size must match the selected cards",()=>{
  const result=simulateBlindSurvival(input({handSize:7}));

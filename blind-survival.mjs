@@ -13,7 +13,8 @@ export function simulateBlindSurvival(input={}){
   const warnings=[
     "This is a Monte Carlo estimate, not a guarantee. Results depend on the current deck snapshot and entered run state.",
     "The simulator greedily plays the highest-scoring supported hand, keeps unplayed cards, and refills from the remaining deck.",
-    "Only the selected first-hand discard is modeled. Discard-triggered Joker effects, later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated.",
+    "The discard advisor ranks cards by how often they appear in the top-scoring combinations of the current hand. It then tests that shortlist through the same draw simulation; it is not an exhaustive discard or game-tree solver.",
+    "Discard-triggered Joker effects, later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated.",
     "Random card/Joker outcomes are sampled with seeded rolls, not analytically averaged. The greedy policy may therefore differ from an optimal human decision."
   ];
   if(!metrics.complete)blockers.push("Confirm a complete Deck Evolution snapshot before running blind survival.");
@@ -47,12 +48,6 @@ export function simulateBlindSurvival(input={}){
   if(drawPool.length===0)blockers.push("No cards remain in the draw pile after accounting for the current hand.");
   const maxPlay=jokers.some(slot=>slot?.cardId==="joker-hat-trick")?3:5;
   const candidateCount=chooseCount(handSize,Math.min(handSize,maxPlay));
-  const batches=discardIds.length?2:1;
-  const maxSafeTrials=Math.floor(MAX_SCORE_EVALUATIONS/(handsRemaining*candidateCount*batches));
-  if(maxSafeTrials<25)blockers.push("This hand-size / hands-remaining combination exceeds the mobile simulation work limit. Reduce hands remaining or use a smaller current hand.");
-  if(blockers.length)return blocked(blockers,warnings);
-  const trials=Math.min(requestedTrials,maxSafeTrials);
-  if(trials<requestedTrials)warnings.push("Trial count was reduced from "+requestedTrials+" to "+trials+" to keep the simulation within the mobile performance budget.");
   const baseSeed=Number.isFinite(Number(input.seed))?Math.floor(Number(input.seed)):1;
   const common={
     jokers,catalog,
@@ -66,17 +61,49 @@ export function simulateBlindSurvival(input={}){
       handLevels:{...(context.handLevels||{}),...metrics.handLevels}
     }
   };
-  const keep=runBatch({state,currentHand,handSize,discardIds:[],drawPool,common,target,handsRemaining,trials,seed:baseSeed});
-  const selected=discardIds.length
-    ?runBatch({state,currentHand,handSize,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed})
+  const suggestion=suggestFirstHandDiscards(currentHand,maxPlay,discardLimit,common,baseSeed);
+  if(suggestion.blockers.length)blockers.push(...suggestion.blockers);
+  if(blockers.length)return blocked(blockers,warnings);
+
+  const sameDiscardSet=(left,right)=>left.length===right.length&&left.every(id=>right.includes(id));
+  const suggestionMatchesManual=suggestion.discardIds.length>0&&sameDiscardSet(suggestion.discardIds,discardIds);
+  const batches=1+(suggestion.discardIds.length&&!suggestionMatchesManual?1:0)+(discardIds.length&&!suggestionMatchesManual?1:0);
+  const workForRanking=candidateCount;
+  const maxSafeTrials=Math.floor((MAX_SCORE_EVALUATIONS-workForRanking)/(handsRemaining*candidateCount*batches));
+  if(maxSafeTrials<25)blockers.push("This hand-size / hands-remaining combination exceeds the mobile simulation work limit. Reduce hands remaining or use a smaller current hand.");
+  if(blockers.length)return blocked(blockers,warnings);
+  const trials=Math.min(requestedTrials,maxSafeTrials);
+  if(trials<requestedTrials)warnings.push("Trial count was reduced from "+requestedTrials+" to "+trials+" to keep the simulation within the mobile performance budget.");
+  if(!suggestion.discardIds.length)warnings.push(suggestion.reason);
+
+  const keep=runBatch({currentHand,handSize,discardIds:[],drawPool,common,target,handsRemaining,trials,seed:baseSeed});
+  const suggested=suggestion.discardIds.length
+    ?(suggestionMatchesManual
+      ?runBatch({currentHand,handSize,discardIds:suggestion.discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed})
+      :runBatch({currentHand,handSize,discardIds:suggestion.discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed}))
     :null;
-  if(!keep.complete||selected&&!selected.complete){
-    return blocked([...new Set([...(keep.blockers||[]),...(selected?.blockers||[])])],warnings);
+  const selected=discardIds.length
+    ?(suggestionMatchesManual?suggested:runBatch({currentHand,handSize,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed}))
+    :null;
+  if(!keep.complete||suggested&&!suggested.complete||selected&&!selected.complete){
+    return blocked([...new Set([...(keep.blockers||[]),...(suggested?.blockers||[]),...(selected?.blockers||[])])],warnings);
   }
-  const recommended=selected&&(
-    selected.clearProbability>keep.clearProbability+0.0001||
-    (Math.abs(selected.clearProbability-keep.clearProbability)<=0.0001&&selected.averageTotalScore>keep.averageTotalScore)
-  )?"selected-discard":"keep";
+
+  const options=[{key:"keep",stats:keep}];
+  if(suggested)options.push({key:"suggested-discard",stats:suggested});
+  if(selected&&!suggestionMatchesManual)options.push({key:"selected-discard",stats:selected});
+  const best=options.reduce((current,next)=>{
+    if(next.stats.clearProbability>current.stats.clearProbability+0.0001)return next;
+    if(Math.abs(next.stats.clearProbability-current.stats.clearProbability)<=0.0001&&next.stats.averageTotalScore>current.stats.averageTotalScore)return next;
+    return current;
+  });
+  let recommendation=best.key;
+  if(suggestionMatchesManual&&best.key==="suggested-discard")recommendation="selected-discard";
+  const reasons={
+    keep:"Keeping the current hand performed at least as well as the tested discard options in this simulation.",
+    "suggested-discard":"The discard advisor's suggested cards produced the strongest estimated result among the tested options.",
+    "selected-discard":"Your selected discard produced the strongest estimated result among the tested options."
+  };
   return {
     complete:true,
     target,
@@ -87,13 +114,59 @@ export function simulateBlindSurvival(input={}){
     deckSize:metrics.fullDeckSize,
     currentHandSize:handSize,
     selectedDiscardCount:discardIds.length,
+    suggestedDiscardIds:suggestion.discardIds,
+    suggestedDiscardRanks:suggestion.ranks,
+    suggestionReason:suggestion.reason,
     keep,
+    suggested,
     selected,
-    recommendation:recommended,
-    recommendationReason:recommended==="selected-discard"
-      ?"The selected discard improved the simulated blind-clear probability, or tied it with a higher average total score."
-      :"Keeping the current hand performed at least as well as the selected discard in this simulation.",
+    suggestionMatchesManual,
+    recommendation,
+    recommendationReason:reasons[recommendation],
     warnings
+  };
+}
+
+function suggestFirstHandDiscards(currentHand,maxPlay,discardLimit,common,seed){
+  if(discardLimit<1)return {discardIds:[],ranks:[],blockers:[],reason:"No discards remain, so the advisor did not propose a discard."};
+  if(currentHand.length<=maxPlay)return {discardIds:[],ranks:[],blockers:[],reason:"Every card in the current hand can be used in one scoring play; no automatic discard was proposed."};
+  const groups=combinations(currentHand,Math.min(maxPlay,currentHand.length));
+  const ranked=[];
+  const blockers=[];
+  for(let index=0;index<groups.length;index++){
+    const playedCards=groups[index];
+    const result=evaluateHand({
+      ...common,
+      playedCards,
+      heldCards:currentHand.filter(card=>!playedCards.some(played=>played.instanceId===card.instanceId)),
+      rng:mulberry32(seed+index*8191+97)
+    });
+    if(!result.complete){
+      blockers.push(...(result.blockers||[]));
+      return {discardIds:[],ranks:[],blockers:[...new Set(blockers)].slice(0,12),reason:"The current-hand discard ranking could not be completed."};
+    }
+    ranked.push({score:result.score,ids:playedCards.map(card=>card.instanceId)});
+  }
+  ranked.sort((a,b)=>b.score-a.score);
+  const topCount=Math.max(1,Math.ceil(ranked.length*.1));
+  const top=ranked.slice(0,topCount);
+  const useCounts=new Map(currentHand.map(card=>[card.instanceId,0]));
+  for(const candidate of top){
+    for(const id of candidate.ids)useCounts.set(id,(useCounts.get(id)||0)+1);
+  }
+  const ranks=currentHand.map(card=>({
+    id:card.instanceId,
+    topPlayCount:useCounts.get(card.instanceId)||0,
+    topPlayRate:(useCounts.get(card.instanceId)||0)/top.length
+  })).sort((a,b)=>a.topPlayCount-b.topPlayCount||a.topPlayRate-b.topPlayRate);
+  const discardIds=ranks.slice(0,Math.min(discardLimit,currentHand.length-maxPlay)).map(item=>item.id);
+  return {
+    discardIds,
+    ranks,
+    blockers:[],
+    reason:discardIds.length
+      ?"Suggested cards are the least frequent contributors among the top 10% of currently available scoring combinations. Their value is then checked against simulated draws."
+      :"No discard candidate could be separated from the top-scoring current-hand combinations."
   };
 }
 
