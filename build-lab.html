@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c10">
+  <meta name="description" content="Build, organize, and plan JokerMTT card combinations.">
+  <title>Build Laboratory — JokerMTT Strategy Lab</title>
+  <link rel="stylesheet" href="./build-lab.css?v=1">
+  <script type="module" src="./build-lab.js?v=1"></script>
+</head>
+<body>
+  <div class="lab-shell">
+    <aside class="lab-sidebar">
+      <a class="lab-brand" href="./index.html">
+        <span class="brand-mark">J</span>
+        <span><strong>JOKERMTT</strong><small>STRATEGY LAB</small></span>
+      </a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <a href="./index.html"><span>◈</span> Overview</a>
+        <a class="active" href="./build-lab.html" aria-current="page"><span>▦</span> Build Laboratory</a>
+        <a href="#strategy-status"><span>◎</span> E+ Explorer <small>Planned</small></a>
+        <a href="#scoring-status"><span>⌁</span> Scoring Simulator <small>In development</small></a>
+        <a href="./index.html#card-library"><span>♧</span> Card Library</a>
+        <a href="./index.html#tournament"><span>▤</span> Tournament</a>
+      </nav>
+      <div class="sidebar-status">
+        <span class="eyebrow">BUILD STATUS</span>
+        <strong><i></i> Local build editor ready</strong>
+        <p>Offline-first. No paid API required.</p>
+      </div>
+    </aside>
+
+    <main class="lab-main">
+      <header class="lab-header">
+        <div>
+          <p class="eyebrow">WORKSPACE / BUILD LABORATORY</p>
+          <h1>Build Laboratory</h1>
+          <p class="page-subtitle">Construct a JokerMTT build, arrange trigger order, and plan the deck around it.</p>
+        </div>
+        <div class="header-actions">
+          <span class="catalog-status" id="catalogStatus"><i></i> Loading catalog…</span>
+          <button class="btn btn-quiet" id="exportBuild" type="button">Export</button>
+          <button class="btn btn-quiet" id="importBuildButton" type="button">Import</button>
+          <input id="importBuildFile" type="file" accept="application/json,.json" hidden>
+          <button class="btn btn-primary" id="saveBuild" type="button">Save build</button>
+        </div>
+      </header>
+
+      <section class="build-toolbar">
+        <label class="build-name-field"><span>BUILD NAME</span><input id="buildName" maxlength="60" value="Untitled Build"></label>
+        <button class="btn btn-quiet" id="newBuild" type="button">New build</button>
+        <span class="save-state" id="saveState" aria-live="polite">Not saved yet</span>
+      </section>
+
+      <section class="metrics-grid" aria-label="Build summary">
+        <article class="metric"><span>JOKER SLOTS</span><strong id="slotMetric">0 / 5</strong></article>
+        <article class="metric metric-purple"><span>PLANNED CONSUMABLES</span><strong id="consumableMetric">0</strong></article>
+        <article class="metric metric-blue"><span>DECK TARGETS</span><strong id="targetMetric">0 / 20</strong></article>
+        <article class="metric metric-gold"><span>SCORING STATUS</span><strong id="scoringMetric">NOT SIMULATED</strong></article>
+      </section>
+
+      <section class="panel lineup-panel" aria-labelledby="lineupTitle">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">ACTIVE BUILD</p>
+            <h2 id="lineupTitle">Joker order &amp; editions</h2>
+            <p class="section-hint">Select an empty slot to add a Joker. Use the arrows or drag handles to change trigger order.</p>
+          </div>
+          <span class="slot-badge" id="slotCapacity">5 BASE SLOTS</span>
+        </div>
+        <div class="joker-slots" id="jokerSlots" aria-label="Joker lineup"></div>
+        <div class="order-note"><span class="order-symbol">↔</span> Trigger sequence preview follows the left-to-right order shown above. This is an order editor, not a score simulation.</div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="panel catalog-panel" aria-labelledby="catalogTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CARD CATALOG</p>
+              <h2 id="catalogTitle">Find cards for this build</h2>
+            </div>
+            <span class="catalog-count" id="visibleCount">— cards</span>
+          </div>
+          <label class="search-field">
+            <span aria-hidden="true">⌕</span>
+            <input id="catalogSearch" type="search" placeholder="Search name, effect, or keyword…" autocomplete="off">
+            <button id="clearSearch" type="button" aria-label="Clear search">×</button>
+          </label>
+          <div class="catalog-tabs" role="group" aria-label="Card category filter">
+            <button class="filter-chip active" data-type="All" type="button">All <b id="allCount">—</b></button>
+            <button class="filter-chip" data-type="Joker" type="button">Jokers <b id="jokerCount">—</b></button>
+            <button class="filter-chip" data-type="Prop" type="button">Props <b id="propCount">—</b></button>
+            <button class="filter-chip" data-type="Ghost" type="button">Ghosts <b id="ghostCount">—</b></button>
+            <button class="filter-chip disabled" type="button" disabled title="Astrology cards are not yet in the verified catalog">Astrology <b>Pending</b></button>
+          </div>
+          <div class="rarity-filters" id="rarityFilters" aria-label="Joker rarity filter">
+            <button class="rarity-chip active" data-rarity="All" type="button">All rarities</button>
+            <button class="rarity-chip" data-rarity="Common" type="button">Common</button>
+            <button class="rarity-chip" data-rarity="Uncommon" type="button">Uncommon</button>
+            <button class="rarity-chip" data-rarity="Rare" type="button">Rare</button>
+            <button class="rarity-chip" data-rarity="Legendary" type="button">Legendary</button>
+          </div>
+          <p class="catalog-instruction" id="catalogInstruction">Choose a Joker to place in the selected slot. Select Prop or Ghost to add it to the consumable plan.</p>
+          <div class="catalog-results" id="catalogResults" aria-live="polite">
+            <div class="loading-card">Loading verified card catalog…</div>
+          </div>
+        </section>
+
+        <aside class="right-rail">
+          <section class="panel deck-panel" aria-labelledby="deckTitle">
+            <div class="section-heading compact">
+              <div><p class="eyebrow">DECK CONFIGURATION</p><h2 id="deckTitle">Build around your cards</h2></div>
+            </div>
+            <div class="form-grid two">
+              <label class="field"><span>PRIMARY HAND FOCUS</span><select id="handFocus"></select></label>
+              <label class="field"><span>CARDS REMAINING</span><input id="deckRemaining" type="number" min="1" max="208" step="1" value="52"></label>
+            </div>
+            <label class="field notes-field"><span>DECK NOTES</span><textarea id="deckNotes" rows="3" maxlength="300" placeholder="e.g. Kings concentrated in Spades; target Steel / Shadow"></textarea></label>
+            <div class="target-form">
+              <div class="target-heading"><strong>KEY PLAYING CARD TARGETS</strong><span id="targetCount">0 / 20</span></div>
+              <div class="target-inputs">
+                <label class="visually-hidden" for="targetRank">Rank</label><select id="targetRank"></select>
+                <label class="visually-hidden" for="targetSuit">Suit</label><select id="targetSuit"></select>
+                <label class="visually-hidden" for="targetEnhancement">Enhancement</label><select id="targetEnhancement"></select>
+                <label class="visually-hidden" for="targetSeal">Seal</label><select id="targetSeal"></select>
+                <button class="btn btn-small btn-primary" id="addTarget" type="button">Add target</button>
+              </div>
+              <div class="target-list" id="targetList"></div>
+            </div>
+          </section>
+
+          <section class="panel consumables-panel" aria-labelledby="consumablesTitle">
+            <div class="section-heading compact"><div><p class="eyebrow">PLANNED CONSUMABLES</p><h2 id="consumablesTitle">Prop &amp; Ghost plan</h2></div></div>
+            <p class="section-hint">Add consumables you want to reserve for this build. Planning them does not mark them as owned.</p>
+            <div class="consumable-actions">
+              <button class="btn btn-outline prop" data-add-type="Prop" type="button">+ Add Prop</button>
+              <button class="btn btn-outline ghost" data-add-type="Ghost" type="button">+ Add Ghost</button>
+            </div>
+            <div class="planned-list" id="plannedConsumables"><p class="empty-note">No planned consumables yet.</p></div>
+          </section>
+
+          <section class="scoring-notice" id="scoring-status" aria-labelledby="scoringNoticeTitle">
+            <div class="notice-icon">!</div>
+            <div><p class="eyebrow">SCORING ENGINE</p><h2 id="scoringNoticeTitle">Not simulated yet</h2><p id="scoringMessage">Exact effects must be encoded and tested before damage is shown.</p></div>
+          </section>
+
+          <section class="panel next-panel" id="strategy-status">
+            <p class="eyebrow">BUILD SUMMARY</p>
+            <h2>Composition snapshot</h2>
+            <div id="compositionSummary" class="composition-summary"></div>
+            <p class="section-hint">This summary counts selected cards and editions; it does not claim synergy or damage values.</p>
+          </section>
+        </aside>
+      </div>
+      <footer class="lab-footer">JOKERMTT STRATEGY LAB · VERIFIED CATALOG · LOCAL-FIRST BUILD EDITOR</footer>
+    </main>
+  </div>
+
+  <dialog class="card-dialog" id="cardDialog" aria-labelledby="dialogTitle">
+    <div class="dialog-header"><div><p class="eyebrow">CARD DETAILS</p><h2 id="dialogTitle">Card</h2></div><button class="icon-button" id="closeDialog" type="button" aria-label="Close">×</button></div>
+    <div id="dialogBody"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
