@@ -318,7 +318,7 @@ function bestScoringOrder(lineup,catalog,scenario,context){
   const catalogById=new Map(catalog.map(card=>[card.id,card]));
   for(const order of allOrders(lineup,catalogById)){
     const result=evaluateLineup(order,catalog,scenario,context);
-    if(result.complete&&(!best.result||result.score>best.result.score))best={lineup:order,result};
+    if(result.complete&&(!best.result?.complete||result.score>best.result.score))best={lineup:order,result};
     else if(!best.result)best={lineup:order,result};
   }
   return best;
@@ -363,7 +363,8 @@ function routeCandidate({selected,replaceSlot,owned,runState,scenario,catalog,se
     scaling:scaling.details,brokenJokers:scaling.brokenIds,
     currentDelta:now.complete&&baseScore!==null?now.score-baseScore:null,
     projectedDelta:future.complete&&baseScore!==null?future.score-baseScore:null,
-    passesBlind,reachesEplus,moneyAfter,reserve,reserveMet:moneyAfter>=reserve,
+    passesBlind,reachesEplus,requiredScore,ePlusTarget,baseScore,
+    moneyAfter,reserve,reserveMet:moneyAfter>=reserve,
     ownedCount:lineup.length,
     slotCount:n(runState.baseSlots,5)+lineup.filter(slot=>slot.edition==="Negative").length,
     freeSlots:Math.max(0,n(runState.baseSlots,5)+lineup.filter(slot=>slot.edition==="Negative").length-lineup.length),
@@ -380,6 +381,8 @@ function refineRouteOrder(route,runState,scenario,catalog,settings,forecastInput
   route.currentStatus=currentBest.result?.complete?"exact":"blocked";
   route.currentBlockers=currentBest.result?.blockers||[];
   route.currentWarnings=currentBest.result?.warnings||[];
+  route.currentDelta=currentBest.result?.complete&&route.baseScore!==null?currentBest.result.score-route.baseScore:null;
+  route.passesBlind=route.requiredScore!==null&&currentBest.result?.complete?currentBest.result.score>=route.requiredScore:null;
   const scaling=projectScaling(route.lineup,catalog,nowContext,forecastInput,runState);
   route.scaling=scaling.details;
   route.brokenJokers=scaling.brokenIds;
@@ -391,11 +394,9 @@ function refineRouteOrder(route,runState,scenario,catalog,settings,forecastInput
   route.projectedScore=futureBest.result?.complete?futureBest.result.score:null;
   route.projectedStatus=futureBest.result?.complete?"projected":"blocked";
   route.projectedBlockers=futureBest.result?.blockers||[];
-  const selectedIds=route.lineup.map(slot=>slot.cardId);
-  const beforeOrder=route.actions.some(action=>action.type==="buy"||action.type==="milestone")
-    ?route.actions.filter(action=>action.type==="buy"||action.type==="milestone").map(action=>action.id)
-    :null;
-  route.orderRefinement=route.lineup.length<=5?"All orders tested for this route.":"Canonical, current and reverse orders compared (larger build).";
+  route.projectedDelta=futureBest.result?.complete&&route.baseScore!==null?futureBest.result.score-route.baseScore:null;
+  route.reachesEplus=route.ePlusTarget!==null&&futureBest.result?.complete?futureBest.result.score>=route.ePlusTarget:null;
+  route.orderRefinement=route.lineup.length<=5?"All Joker orders tested for this route.":"Canonical, current and reverse orders compared (larger build).";
   return route;
 }
 
