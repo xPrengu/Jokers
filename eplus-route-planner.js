@@ -262,15 +262,29 @@ function renderBlindResult(result){
     target.innerHTML='<div class="blind-error"><strong>Simulation blocked</strong><ul>'+result.blockers.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul></div>';
     return;
   }
-  const selected=result.selected;
-  const delta=selected?(selected.clearProbability-result.keep.clearProbability)*100:0;
-  const decision=selected
-    ?(result.recommendation==="selected-discard"?"Selected discard performs better":"Keep the current hand performs better or ties")
-    :"No discard comparison selected";
+  const same=result.suggestionMatchesManual;
+  const suggestedNames=(result.suggestedDiscardIds||[]).map(id=>{
+    const card=deckState.cards.find(item=>item.instanceId===id);
+    return card?deckCardLabel(card):id;
+  });
+  const cards=[blindStatsHtml("KEEP CURRENT HAND",result.keep)];
+  if(result.suggested)cards.push(blindStatsHtml(same?"SUGGESTED + YOUR SELECTED DISCARD":"MODEL-GUIDED DISCARD",result.suggested));
+  if(result.selected&&!same)cards.push(blindStatsHtml("YOUR SELECTED DISCARD",result.selected));
+  const bestStats=result.recommendation==="suggested-discard"?result.suggested:
+    result.recommendation==="selected-discard"?result.selected:result.keep;
+  const delta=(bestStats.clearProbability-result.keep.clearProbability)*100;
+  const decision={
+    keep:"Keep the current hand",
+    "suggested-discard":"Use the model-guided discard suggestion",
+    "selected-discard":"Use your selected discard"
+  }[result.recommendation]||"Keep the current hand";
+  const suggestionText=suggestedNames.length
+    ?"Advisor suggestion: "+suggestedNames.join(", ")+". "
+    :"Advisor suggestion: none. ";
   target.innerHTML=
     '<div class="blind-result-heading"><div><span class="eyebrow">ESTIMATED OUTCOME</span><h3>Blind target: '+formatScore(result.target)+'</h3><p>'+result.trials+' trials used'+(result.requestedTrials!==result.trials?' (requested '+result.requestedTrials+')':'')+' · '+result.handsRemaining+' hands per trial · '+result.deckSize+' cards in full deck</p></div><span class="pill">'+(result.keep.clearProbability>=.8?"High estimate":result.keep.clearProbability>=.4?"Uncertain":"Low estimate")+'</span></div>'+
-    '<div class="blind-result-grid">'+blindStatsHtml("KEEP CURRENT HAND",result.keep)+blindStatsHtml("AFTER SELECTED DISCARD",selected)+'</div>'+
-    '<div class="blind-recommendation"><strong>Discard comparison</strong><p>'+esc(decision)+'. '+(selected?("Clear-rate difference: "+(delta>=0?"+":"")+delta.toFixed(1)+" percentage points. "):"Select cards to discard to compare the alternative. ")+esc(result.recommendationReason)+'</p></div>'+
+    '<div class="blind-result-grid">'+cards.join("")+'</div>'+
+    '<div class="blind-recommendation"><strong>Discard advisor</strong><p>'+esc(suggestionText)+esc(result.suggestionReason)+' '+esc(decision)+' was the strongest tested option. Difference from keeping: '+(delta>=0?"+":"")+delta.toFixed(1)+' percentage points. '+esc(result.recommendationReason)+'</p></div>'+
     '<div class="blind-warnings">'+result.warnings.map(item=>'<p>'+esc(item)+'</p>').join("")+'</div>'+
     ($("#bossRestrictionNote").value.trim()?'<p class="blind-boss-warning">Boss restriction entered for reference only: '+esc($("#bossRestrictionNote").value.trim())+'. It was not applied to the scoring calculations.</p>':"");
 }
