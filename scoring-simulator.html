@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c10">
+  <meta name="description" content="Simulate JokerMTT scoring from your current Joker lineup and playing cards.">
+  <title>Scoring Simulator — JokerMTT Strategy Lab</title>
+  <link rel="stylesheet" href="./scoring-simulator.css?v=1">
+  <script type="module" src="./scoring-simulator.js?v=1"></script>
+</head>
+<body>
+  <div class="sim-shell">
+    <aside class="sim-sidebar">
+      <a class="sim-brand" href="./index.html"><span class="brand-mark">J</span><span><strong>JOKERMTT</strong><small>STRATEGY LAB</small></span></a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <a href="./index.html"><span>◈</span> Overview</a>
+        <a href="./build-lab.html"><span>▦</span> Build Laboratory</a>
+        <a class="active" href="./scoring-simulator.html" aria-current="page"><span>⌁</span> Scoring Simulator</a>
+        <a href="./index.html#card-library"><span>♧</span> Card Library</a>
+        <a href="./index.html#tournament"><span>▤</span> Tournament</a>
+      </nav>
+      <div class="sidebar-status"><span class="eyebrow">ENGINE STATUS</span><strong><i></i> Source-backed rules</strong><p>Damage is withheld when a selected effect is not verified.</p></div>
+    </aside>
+
+    <main class="sim-main">
+      <header class="sim-header">
+        <div>
+          <p class="eyebrow">WORKSPACE / SCORING SIMULATOR</p>
+          <h1>Scoring Simulator</h1>
+          <p class="page-subtitle">Enter the played hand and live run state to calculate a transparent score breakdown.</p>
+        </div>
+        <div class="header-actions">
+          <a class="btn btn-quiet" href="./build-lab.html">Edit build</a>
+          <button class="btn btn-quiet" id="resetScenario" type="button">Reset scenario</button>
+        </div>
+      </header>
+
+      <section class="engine-banner">
+        <div class="engine-icon">Σ</div>
+        <div><strong>Verified rules only</strong><p>Standard poker-hand scoring is combined with supported JokerMTT effects. Unsupported effects, unknown seals, or missing state block the final score.</p></div>
+        <span class="engine-version">ENGINE V0.1</span>
+      </section>
+
+      <section class="panel lineup-panel">
+        <div class="section-heading"><div><p class="eyebrow">ACTIVE BUILD</p><h2>Joker trigger order</h2><p class="hint">Read from left to right. Edit the lineup in Build Laboratory.</p></div><span class="pill" id="jokerCount">0 Jokers</span></div>
+        <div class="joker-lineup" id="jokerLineup"><div class="empty-state">No build found. Add Jokers in Build Laboratory first.</div></div>
+      </section>
+
+      <div class="sim-grid">
+        <div class="left-column">
+          <section class="panel cards-panel">
+            <div class="section-heading"><div><p class="eyebrow">HAND INPUT</p><h2>Played cards</h2><p class="hint">Add the exact cards you are playing, including enhancements, editions and seals.</p></div><span class="pill" id="playedCount">0 / 5</span></div>
+            <div class="card-list" id="playedCards"></div>
+            <button class="btn btn-outline add-card" id="addPlayedCard" type="button">+ Add played card</button>
+          </section>
+
+          <section class="panel cards-panel held-panel">
+            <div class="section-heading"><div><p class="eyebrow">HELD IN HAND</p><h2>Held cards</h2><p class="hint">Steel Cards and other held effects are evaluated separately from played cards.</p></div><span class="pill" id="heldCount">0 / 8</span></div>
+            <div class="card-list" id="heldCards"></div>
+            <button class="btn btn-outline add-card" id="addHeldCard" type="button">+ Add held card</button>
+          </section>
+        </div>
+
+        <aside class="right-column">
+          <section class="panel context-panel">
+            <div class="section-heading compact"><div><p class="eyebrow">LIVE RUN STATE</p><h2>Scoring context</h2></div></div>
+            <div class="fields two">
+              <label class="field"><span>HAND LEVEL</span><input id="handLevel" type="number" min="1" max="999" value="1"></label>
+              <label class="field"><span>ROUND / ANTE</span><input id="roundNumber" type="number" min="1" max="36" value="1"></label>
+              <label class="field"><span>HAND NUMBER THIS ROUND</span><input id="handNumber" type="number" min="1" max="20" value="1"></label>
+              <label class="field"><span>MONEY ($)</span><input id="money" type="number" min="0" max="999999" value="0"></label>
+              <label class="field"><span>CARDS LEFT IN DECK</span><input id="deckSize" type="number" min="1" max="208" value="52"></label>
+              <label class="field"><span>STONE CARDS IN FULL DECK</span><input id="stoneCount" type="number" min="0" max="208" value="0"></label>
+              <label class="field"><span>ENHANCED CARDS IN FULL DECK</span><input id="enhancedCount" type="number" min="0" max="208" value="0"></label>
+              <label class="field"><span>PROPS USED THIS RUN</span><input id="propsUsed" type="number" min="0" max="9999" value="0"></label>
+              <label class="field"><span>ASTROLOGY USED THIS RUN</span><input id="astrologyUsed" type="number" min="0" max="9999" value="0"></label>
+              <label class="field"><span>CARDS ADDED TO DECK</span><input id="cardsAdded" type="number" min="0" max="9999" value="0"></label>
+              <label class="field"><span>CARDS DESTROYED TOTAL</span><input id="cardsDestroyed" type="number" min="0" max="99999" value="0"></label>
+              <label class="field"><span>CARDS DISCARDED TOTAL</span><input id="cardsDiscarded" type="number" min="0" max="99999" value="0"></label>
+            </div>
+            <div class="check-grid">
+              <label class="check-field"><input id="sameHandPlayed" type="checkbox"><span>Same poker hand was played earlier this round</span></label>
+              <label class="check-field"><input id="finalHand" type="checkbox"><span>This is the final hand of the round</span></label>
+              <label class="check-field"><input id="plasmaDeck" type="checkbox"><span>Plasma Deck balancing applies</span></label>
+            </div>
+            <label class="field advanced-field"><span>HAND LEVELS JSON (OPTIONAL)</span><textarea id="handLevels" rows="2" spellcheck="false" placeholder='{"Pair":3,"Flush":5}'></textarea></label>
+            <label class="field advanced-field"><span>JOKER STATE JSON (OPTIONAL)</span><textarea id="jokerStates" rows="4" spellcheck="false" placeholder='{"joker-popcorn":{"currentMult":25},"joker-ice-cream":{"currentChips":80},"joker-trapeze-artist":{"currentXMult":2.5}}'></textarea></label>
+            <p class="field-note">Use Joker state values when a scaling Joker has changed from its catalog starting value. The JSON keys must be exact Joker IDs.</p>
+          </section>
+          <section class="scoring-actions">
+            <button class="btn btn-primary simulate-button" id="simulate" type="button">Calculate hand score</button>
+            <p class="field-note">This is a one-hand simulation. It does not advance your run, spend consumables, or change the saved build.</p>
+          </section>
+        </aside>
+      </div>
+
+      <section class="results-panel panel" id="resultsPanel" aria-live="polite">
+        <div class="results-empty"><div class="result-symbol">×</div><div><h2>Ready to calculate</h2><p>Add your played cards and confirm the run state, then calculate.</p></div></div>
+      </section>
+
+      <footer class="sim-footer">JOKERMTT STRATEGY LAB · SOURCE-BACKED SCORING · LOCAL-FIRST</footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
