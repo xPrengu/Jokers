@@ -105,3 +105,6 @@
   .deck-card-row .deck-card-edit summary{font-size:6px;padding:5px 4px}
   .deck-card-row .tiny-button{font-size:6px;padding:4px 5px}
 }
+
+.deck-edit-fields .deck-edit-check{display:flex;align-items:center;gap:6px;min-height:25px;color:var(--text)}
+.deck-edit-fields .deck-edit-check input{width:13px;height:13px;accent-color:#7fc895}
