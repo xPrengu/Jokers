@@ -226,7 +226,7 @@ function inventoryAdvice(runState,catalogById,lineup){
     let risk="Normal";
     if(/destroys all other jokers|destroy all other jokers/.test(text))risk="Critical: destroys other Jokers";
     else if(/destroys? .*random cards?|randomly destroys|destroy[s]? 5/.test(text))risk="High: random deck destruction";
-    else if(/sets money to \\$0|money to \\$0/.test(text))risk="High: empties cash";
+    else if(/sets money to.{0,4}0|money to.{0,4}0/.test(text))risk="High: empties cash";
     else if(/randomly|random /.test(text))risk="Random outcome";
     const needsTarget=/select|selected cards?|playing card|enhances? up to|converts? up to|adds .*seal/.test(text);
     const targetAdvice=needsTarget
