@@ -216,7 +216,7 @@ function renderDeck(){
   updateBlindSelectionCount();
 }
 function updateBlindSelectionCount(){
-  $("#currentHandSelectionCount").textContent=currentHandSelection.size+" / 8 current-hand cards selected";
+  $("#currentHandSelectionCount").textContent=currentHandSelection.size+" / "+$("#blindCurrentHandSize").value+" current-hand cards selected";
   $("#discardSelectionCount").textContent=discardSelection.size+" discard targets selected";
 }
 function handleBlindCardSelection(event){
@@ -225,7 +225,7 @@ function handleBlindCardSelection(event){
   if(handBox){
     const id=handBox.dataset.currentHand;
     if(handBox.checked){
-      if(currentHandSelection.size>=8){handBox.checked=false;toast("Current hand is limited to eight cards.");return;}
+      if(currentHandSelection.size>=12){handBox.checked=false;toast("Current hand selection is limited to twelve cards.");return;}
       currentHandSelection.add(id);
     }else{
       currentHandSelection.delete(id);discardSelection.delete(id);
@@ -288,6 +288,7 @@ function runBlindSimulation(){
     const result=simulateBlindSurvival({
       deckState,currentHandIds:ids,discardIds,jokers:jokerSlots,catalog,context,
       blindTarget:$("#blindTarget").value,
+      handSize:$("#blindCurrentHandSize").value,
       handsRemaining:$("#blindHandsRemaining").value,
       discardsRemaining:$("#blindDiscardsRemaining").value,
       trials:$("#blindTrials").value
@@ -579,6 +580,7 @@ function refreshRun(){
 }
 function bind(){
   $("#simulateBlindSurvival").addEventListener("click",runBlindSimulation);
+  $("#blindCurrentHandSize").addEventListener("change",updateBlindSelectionCount);
   $("#blindDiscardsRemaining").addEventListener("change",()=>{
     const limit=Number($("#blindDiscardsRemaining").value||0);
     if(discardSelection.size>limit){
