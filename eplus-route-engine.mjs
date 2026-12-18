@@ -465,6 +465,16 @@ export function buildEPlusRoutePlan({
 }={}){
   const cards=Array.isArray(catalog)?catalog:[];
   const byId=new Map(cards.map(card=>[card.id,card]));
+  const deckMetrics=deckState?.initialized?getDeckMetrics(deckState):null;
+  const routeSettings=deckMetrics?{
+    ...settings,
+    fullDeckSize:deckMetrics.fullDeckSize,
+    stoneCardsInDeck:deckMetrics.stoneCardsInDeck,
+    enhancedCardsInDeck:deckMetrics.enhancedCardsInDeck,
+    cardsAddedCurrent:deckMetrics.cardsAddedCurrent,
+    cardsDestroyedCurrent:deckMetrics.cardsDestroyedCurrent,
+    handLevels:deckMetrics.handLevels
+  }:settings;
   const owned=getCurrentLineup(runState);
   const actual=owned.map(slot=>({...slot,card:byId.get(slot.cardId)||null}));
   const options=knownOptions(runState,byId,owned);
@@ -481,17 +491,17 @@ export function buildEPlusRoutePlan({
     if(selected.filter(item=>item.source==="milestone").length>1)continue;
     const shortage=Math.max(0,selected.length-freeSlots);
     if(shortage===0){
-      const row=routeCandidate({selected,replaceSlot:null,owned,runState,scenario,catalog:cards,settings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+      const row=routeCandidate({selected,replaceSlot:null,owned,runState,scenario,catalog:cards,routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
       if(row)candidates.push(row);
     }else if(shortage===1){
       for(const slot of sellable){
-        const row=routeCandidate({selected,replaceSlot:slot,owned,runState,scenario,catalog:cards,settings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+        const row=routeCandidate({selected,replaceSlot:slot,owned,runState,scenario,catalog:cards,routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
         if(row)candidates.push(row);
       }
     }
   }
   if(!candidates.some(row=>row.actions.length===1&&row.actions[0].type==="save")){
-    const baseline=routeCandidate({selected:[],replaceSlot:null,owned,runState,scenario,catalog:cards,settings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
+    const baseline=routeCandidate({selected:[],replaceSlot:null,owned,runState,scenario,catalog:cards,routeSettings,forecastInput:forecast,requiredScore,ePlusTarget,baseScore});
     if(baseline)candidates.push(baseline);
   }
   const unique=new Map();
@@ -508,7 +518,6 @@ export function buildEPlusRoutePlan({
   const scaling=projectScaling(owned,cards,nowContext,forecast,runState);
   const packs=packAdvice(runState,byId,owned);
   const inventory=getInventoryCounts(runState);
-  const deckMetrics=deckState?.initialized?getDeckMetrics(deckState):null;
   const warnings=[];
   if(!scenario?.playedCards?.length)warnings.push("No scoring hand is saved. Route comparisons can use card fit and economy only; exact damage and blind survival cannot be calculated.");
   else if(!base.complete)warnings.push(...(base.blockers||[]));
@@ -517,6 +526,7 @@ export function buildEPlusRoutePlan({
   if(ePlusTarget===null)warnings.push("Enter your E+ benchmark to test the projected future hand.");
   if(packs.unknown.length)warnings.push("Sealed pack contents and reroll outcomes are unknown; they are not assigned invented values.");
   if(!deckMetrics)warnings.push("No full deck snapshot is initialized. The planner is using the manual full-deck counters; initialize or import the Deck Evolution model to calculate deck mutations.");
+  if(deckMetrics?.unmodeledSeals)warnings.push(deckMetrics.unmodeledSeals+" Blue/Purple seal card(s) are recorded. Their Astrology/Prop creation triggers are not yet simulated by the scoring engine.");
   return {
     generatedAt:new Date().toISOString(),runNumber:i(runState.runNumber,1),
     stage:runState.stage||"1-1",ordinal:stageOrdinal(runState.stage||"1-1"),
@@ -564,6 +574,7 @@ export function createRouteSettings(input={}){
     propsUsedCurrent:n(input.propsUsedCurrent),
     astrologyUsesCurrent:n(input.astrologyUsesCurrent),
     jokerStates:input.jokerStates&&typeof input.jokerStates==="object"?input.jokerStates:{},
+    handLevels:input.handLevels&&typeof input.handLevels==="object"?input.handLevels:{},
     forecast:{...DEFAULT_FORECAST,...(input.forecast||{})}
   };
 }
