@@ -162,10 +162,16 @@ test("confirming a complete manually built deck starts current event counters at
  let deck=createEmptyDeckState();
  deck=addDeckCard(deck,{rank:"A",suit:"Spades"});
  deck=addDeckCard(deck,{rank:"K",suit:"Hearts"});
- deck=markDeckSnapshotComplete(deck);
+ deck=markDeckSnapshotComplete(deck,{cardsAddedTotal:7,cardsDestroyedTotal:3});
  assert.equal(getDeckMetrics(deck).complete,true);
  assert.equal(getDeckMetrics(deck).fullDeckSize,2);
- assert.equal(getDeckMetrics(deck).cardsAddedCurrent,0);
+ assert.equal(getDeckMetrics(deck).cardsAddedCurrent,7);
+ assert.equal(getDeckMetrics(deck).cardsDestroyedCurrent,3);
+});
+test("historical counters must be whole numbers and nonnegative",()=>{
+ const partial=createStandardDeckState();
+ assert.throws(()=>markDeckSnapshotComplete(partial,{cardsAddedTotal:-1,cardsDestroyedTotal:0}),/whole number/);
+ assert.throws(()=>markDeckSnapshotComplete(partial,{cardsAddedTotal:1.5,cardsDestroyedTotal:0}),/whole number/);
 });
 test("card corrections do not count as added or destroyed in-game events",()=>{
  let deck=createStandardDeckState();
