@@ -81,21 +81,24 @@ The Deck Evolution snapshot can be exported/imported as JSON. The live run track
 
 ## Blind Survival & Draw Simulation
 
-The Route Planner includes a Monte Carlo Blind Survival simulator. Select the exact current hand (1–12 cards) from the complete Deck Evolution snapshot, set the current hand size, optionally mark cards to discard, enter the visible next-Blind score target, hands remaining, discards remaining and trial count.
+The Route Planner includes a Monte Carlo Blind Survival simulator and first-hand Discard Advisor. Select the exact current hand (1–12 cards) from the complete Deck Evolution snapshot, set the current hand size, optionally mark your own discard choice, enter the visible next-Blind score target, hands remaining, discards remaining and trial count.
 
-The simulator:
+The simulator and advisor:
 - Samples draws without replacement from the remaining modeled deck.
-- Compares keeping the current hand with the exact first-hand discard selection.
+- Ranks current-hand cards by their participation in the top 10% of scoring combinations and proposes up to the remaining discard allowance from the least-used cards.
+- Tests that model-guided suggestion against keeping the current hand, and also tests your manually selected discard when provided.
 - Greedily chooses the highest-scoring supported play (up to five cards, or three with Hat Trick).
 - Keeps unplayed cards in hand and refills from the remaining deck between hands.
-- Reports estimated Blind-clear probability, average/median total score, 10th/90th percentile, average score per hand and best-hand frequency.
+- Reports estimated Blind-clear probability, average/median total score, 10th/90th percentile, average score per hand and best-hand frequency for each tested option.
 - Uses a seeded random generator so the same inputs and trial count produce repeatable estimates.
 
+The discard suggestion is a bounded heuristic, not a proven optimal policy: it looks at the current hand's strongest combinations, then evaluates its shortlist through sampled draws. The model does not search every possible discard subset or future play sequence.
+
 The model is intentionally bounded:
-- The discard comparison covers only the first-hand discard decision. Later discard decisions are not optimized.
+- Only the first-hand discard decision is compared. Later discard decisions are not optimized.
 - It uses a greedy highest-score play policy, not a full decision-tree search over all future hands.
 - Dynamic Joker growth is held at the entered/current value during the simulation.
-- Boss Blind rules are not inferred from a text label. The Boss Blind note field is reference-only; apply known card debuffs/face-down states to the deck snapshot. Hand-type restrictions and custom Boss effects are not automatically applied.
+- Boss Blind handling remains manual. Update known card debuffs/face-down states in the deck snapshot; special hand-type restrictions and custom Boss effects are not applied.
 - Draw order is sampled from the current complete deck snapshot. Any missing, stale or incorrectly edited deck card changes the estimated probabilities.
 - Unsupported scoring effects block the estimate rather than being assigned guessed values.
 - The result is a Monte Carlo estimate, not a guarantee or a substitute for checking the actual in-game state.
@@ -137,7 +140,7 @@ Use the planner to compare the options you can actually see, keep a realistic re
 Run all tests with Node.js 20 or later:
 
 \`\`\`sh
-node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs
+node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs tests/eplus-route-engine.test.mjs tests/deck-evolution.test.mjs tests/blind-survival.test.mjs
 \`\`\`
 
 GitHub Actions checks the module syntax and runs all four test suites.
