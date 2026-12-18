@@ -32,6 +32,8 @@ on:
       - "strategy-brain-worker.mjs"
       - "eplus-route-engine.mjs"
       - "eplus-route-planner.js"
+      - "deck-evolution.mjs"
+      - "tests/deck-evolution.test.mjs"
       - "tests/build-lab-engine.test.mjs"
       - "tests/scoring-engine.test.mjs"
       - "tests/strategy-brain.test.mjs"
