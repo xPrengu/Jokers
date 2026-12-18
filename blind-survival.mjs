@@ -1,7 +1,7 @@
 import { evaluateHand } from "./scoring-engine.mjs";
 import { getDeckMetrics, normalizeDeckState } from "./deck-evolution.mjs";
 
-const MAX_TRIALS=2000;
+const MAX_TRIALS=500;
 const MAX_HANDS=10;
 const MAX_DISCARDS=5;
 
