@@ -80,6 +80,7 @@ export function simulateBlindSurvival(input={}){
     handsRemaining,
     discardsRemaining:discardLimit,
     trials,
+    requestedTrials,
     deckSize:metrics.fullDeckSize,
     currentHandSize:handSize,
     selectedDiscardCount:discardIds.length,
