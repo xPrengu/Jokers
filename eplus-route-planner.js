@@ -54,15 +54,14 @@ function loadSourceData(){
 function fillInputs(){
   $("#requiredScore").value=settings.requiredScore??"";
   $("#ePlusTarget").value=settings.ePlusTarget??"";
-  const deckMetrics=deckState?.initialized?getDeckMetrics(deckState):null;
-  const visibleSettings=deckMetrics?{
+  const deckMetrics=deckState?getDeckMetrics(deckState):null;
+  const visibleSettings=deckMetrics?.complete?{
     ...settings,
     fullDeckSize:deckMetrics.fullDeckSize,
     stoneCardsInDeck:deckMetrics.stoneCardsInDeck,
     enhancedCardsInDeck:deckMetrics.enhancedCardsInDeck,
     cardsAddedCurrent:deckMetrics.cardsAddedCurrent,
-    cardsDestroyedCurrent:deckMetrics.cardsDestroyedCurrent,
-    handLevels:deckMetrics.handLevels
+    cardsDestroyedCurrent:deckMetrics.cardsDestroyedCurrent
   }:settings;
   for(const id of ["fullDeckSize","stoneCardsInDeck","enhancedCardsInDeck","cardsAddedCurrent","cardsDestroyedCurrent","cardsDiscardedCurrent","propsUsedCurrent","astrologyUsesCurrent"]){
     $("#"+id).value=visibleSettings[id]??0;
@@ -90,8 +89,8 @@ function captureInputs(){
     if(!Number.isFinite(value)||value<0)throw new Error(id+" must be zero or greater.");
     forecast[id]=Math.floor(value);
   });
-  const deckMetrics=deckState?.initialized?getDeckMetrics(deckState):null;
-  if(deckMetrics){
+  const deckMetrics=deckState?getDeckMetrics(deckState):null;
+  if(deckMetrics?.complete){
     numeric.fullDeckSize=deckMetrics.fullDeckSize;
     numeric.stoneCardsInDeck=deckMetrics.stoneCardsInDeck;
     numeric.enhancedCardsInDeck=deckMetrics.enhancedCardsInDeck;
@@ -102,7 +101,7 @@ function captureInputs(){
     requiredScore:$("#requiredScore").value,
     ePlusTarget:$("#ePlusTarget").value,
     ...numeric,jokerStates,forecast,
-    handLevels:deckMetrics?.handLevels||scenario?.context?.handLevels||{}
+    handLevels:{...(scenario?.context?.handLevels||{}),...(deckMetrics?.handLevels||{})}
   });
 }
 function persistSettings(){
@@ -150,13 +149,13 @@ function deckCardLabel(card){
 }
 function renderDeck(){
   const metrics=getDeckMetrics(deckState);
-  $("#deckStatus").textContent=metrics.initialized?"Snapshot · "+metrics.fullDeckSize+" cards":"Not initialized";
+  $("#deckStatus").textContent=metrics.complete?"Full snapshot · "+metrics.fullDeckSize+" cards":metrics.initialized?"Partial model · "+metrics.trackedCardCount+" tracked":"Not initialized";
   $("#deckStatus").className=metrics.initialized?"pill":"pill warn";
-  $("#deckMetricSize").textContent=metrics.initialized?metrics.fullDeckSize:"—";
-  $("#deckMetricStone").textContent=metrics.initialized?metrics.stoneCardsInDeck:"—";
-  $("#deckMetricEnhanced").textContent=metrics.initialized?metrics.enhancedCardsInDeck:"—";
-  $("#deckMetricAdded").textContent=metrics.initialized?metrics.cardsAddedCurrent:"—";
-  $("#deckMetricDestroyed").textContent=metrics.initialized?metrics.cardsDestroyedCurrent:"—";
+  $("#deckMetricSize").textContent=metrics.complete?metrics.fullDeckSize:metrics.initialized?metrics.trackedCardCount+" tracked":"—";
+  $("#deckMetricStone").textContent=metrics.complete?metrics.stoneCardsInDeck:metrics.initialized?metrics.trackedStoneCards+" tracked":"—";
+  $("#deckMetricEnhanced").textContent=metrics.complete?metrics.enhancedCardsInDeck:metrics.initialized?metrics.trackedEnhancedCards+" tracked":"—";
+  $("#deckMetricAdded").textContent=metrics.complete?metrics.cardsAddedCurrent:"—";
+  $("#deckMetricDestroyed").textContent=metrics.complete?metrics.cardsDestroyedCurrent:"—";
   const used=new Set(deckState.usedInventoryKeys||[]);
   const choices=(runState?.inventory||[]).map((item,index)=>({item,index}))
     .filter(({item,index})=>item&&!item.spent&&!used.has(String(item.cardId)+"::"+index));
