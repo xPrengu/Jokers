@@ -164,6 +164,17 @@ test("Tump Card grants its bonuses when no other enhanced type is present",()=>{
  assert.equal(result.score,3520);
 });
 
+test("A debuffed card of another enhancement type still disables Tump bonuses",()=>{
+ const result=simulate([
+   card("K","Hearts",{enhancement:"Tump",instanceId:"tump"}),
+   card("K","Spades",{instanceId:"base"})
+ ],[],{},[card("4","Clubs",{enhancement:"Score",debuffed:true,instanceId:"debuffed-score"})]);
+ assert.equal(result.complete,true);
+ assert.equal(result.chips,30);
+ assert.equal(result.mult,2);
+ assert.ok(result.trace.some(item=>item.detail.includes("Tump bonus inactive")));
+});
+
 test("Tump Card bonus is disabled by another enhanced card type",()=>{
  const result=simulate([
    card("K","Hearts",{enhancement:"Tump",instanceId:"tump"}),
