@@ -56,7 +56,8 @@ test("discard targets must belong to the selected current hand",()=>{
 });
 test("unsupported Joker scoring rules block the simulation instead of inventing damage",()=>{
  const result=simulateBlindSurvival(input({
-  jokers:[{cardId:"joker-unknown-test",edition:"Base"}]
+  jokers:[{cardId:"joker-unknown-test",edition:"Base"}],
+  catalog:[{id:"joker-unknown-test",name:"Unknown Test Joker",type:"Joker",rarity:"Common",description:"An unimplemented effect."}]
  }));
  assert.equal(result.complete,false);
  assert.ok(result.blockers.some(message=>message.includes("Scoring rule not implemented")));
