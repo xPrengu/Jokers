@@ -120,6 +120,16 @@ test("Two Pair Joker can classify two different pairs as Four of a Kind",()=>{
  assert.equal(result.mult,7);
 });
 
+test("Two Pair conditions do not misclassify a Full House",()=>{
+ const result=simulate([card("K"),card("K","Spades"),card("K","Clubs"),card("9"),card("9","Diamonds")],[joker("joker-mad-joker")]);
+ assert.equal(result.hand.type,"Full House");
+ assert.equal(result.mult,4);
+});
+test("Hat Trick blocks an impossible hand with more than three cards",()=>{
+ const result=simulate([card("K"),card("K","Spades"),card("K","Clubs"),card("9"),card("9","Diamonds")],[joker("joker-hat-trick")]);
+ assert.equal(result.score,null);
+ assert.ok(result.blockers.some(message=>message.includes("hand size to 3")));
+});
 test("card enhancements and editions are applied in scoring order",()=>{
  const hand=[card("K","Hearts",{enhancement:"Score",edition:"Foil"}),card("K","Spades",{enhancement:"Mult",edition:"Holographic"})];
  const result=simulate(hand,[]);
