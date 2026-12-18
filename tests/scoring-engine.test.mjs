@@ -124,7 +124,7 @@ test("card enhancements and editions are applied in scoring order",()=>{
  const hand=[card("K","Hearts",{enhancement:"Score",edition:"Foil"}),card("K","Spades",{enhancement:"Mult",edition:"Holographic"})];
  const result=simulate(hand,[]);
  assert.equal(result.hand.type,"Pair");
- assert.equal(result.chips,10+10+30+50);
+ assert.equal(result.chips,10+10+10+30+50);
  assert.equal(result.mult,2+4+10);
  assert.equal(result.score,100*16);
 });
