@@ -8,11 +8,13 @@ import {
   addDeckCard,updateDeckCard,markDeckSnapshotComplete,removeDeckCard,
   previewConsumable,exportDeckSnapshot,importDeckSnapshot
 } from "./deck-evolution.mjs";
+import { simulateBlindSurvival } from "./blind-survival.mjs";
 
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const FORECAST_FIELDS=["singleHandClears","discards","twoPairHands","straightHands","propUses","astrologyUses","cardsAdded","cardsDestroyed","stoneCardsAdded","enhancedCardsAdded","futureJokerBuys","futureJokerSales","magicMaskRoundsLeft"];
 let catalog=[],runState=null,scenario=null,settings=null,lastPlan=null,deckState=null,toastTimer=0;
+let currentHandSelection=new Set(),discardSelection=new Set();
 
 function toast(message){
   const node=$("#toast");node.textContent=message;node.classList.add("show");
@@ -180,8 +182,12 @@ function renderDeck(){
       const optionList=(values,current,field)=>values.map(value=>'<option value="'+esc(value)+'" '+(value===current?'selected':'')+'>'+esc(value||"None")+'</option>').join("");
       const rankOptions='<option value="">No rank</option>'+optionList(DECK_RANKS,card.rank,"rank");
       const suitOptions='<option value="">No suit</option>'+optionList(DECK_SUITS,card.suit,"suit");
+      const inHand=currentHandSelection.has(card.instanceId);
+      const discard=discardSelection.has(card.instanceId);
       return '<div class="deck-card-row">'+
-        '<input type="checkbox" data-deck-target="'+esc(card.instanceId)+'" aria-label="Select '+esc(deckCardLabel(card))+'">'+
+        '<input type="checkbox" data-deck-target="'+esc(card.instanceId)+'" aria-label="Select '+esc(deckCardLabel(card))+' for consumable">'+
+        '<input type="checkbox" data-current-hand="'+esc(card.instanceId)+'" '+(inHand?"checked":"")+' aria-label="Mark '+esc(deckCardLabel(card))+' in current hand">'+
+        '<input type="checkbox" data-discard-target="'+esc(card.instanceId)+'" '+(discard?"checked":"")+' '+(inHand?"":"disabled")+' aria-label="Mark '+esc(deckCardLabel(card))+' for discard">'+
         '<div class="deck-card-main"><strong>'+esc(deckCardLabel(card))+'</strong><small>Card '+(index+1)+' · '+esc(card.instanceId)+'</small></div>'+
         '<div class="deck-card-tags">'+(tags.join("")||'<span class="deck-card-tag">Base</span>')+'</div>'+
         '<details class="deck-card-edit"><summary>Edit</summary><div class="deck-edit-fields">'+
@@ -202,8 +208,94 @@ function renderDeck(){
       '<article class="deck-history-item"><strong>'+esc(item.cardName||item.action||"Deck change")+'</strong><p>'+esc((item.changes||[]).join(" · "))+'</p>'+(item.note?'<p>'+esc(item.note)+'</p>':"")+'</article>'
     ).join("")+'</div>'
     :'<p class="empty-small">No simulated or manual changes yet.</p>';
+  currentHandSelection=new Set([...currentHandSelection].filter(id=>deckState.cards.some(card=>card.instanceId===id)));
+  discardSelection=new Set([...discardSelection].filter(id=>currentHandSelection.has(id)));
   updateDeckTargetCount();
+  updateBlindSelectionCount();
 }
+function updateBlindSelectionCount(){
+  $("#currentHandSelectionCount").textContent=currentHandSelection.size+" / 8 current-hand cards selected";
+  $("#discardSelectionCount").textContent=discardSelection.size+" discard targets selected";
+}
+function handleBlindCardSelection(event){
+  const handBox=event.target.closest("[data-current-hand]");
+  const discardBox=event.target.closest("[data-discard-target]");
+  if(handBox){
+    const id=handBox.dataset.currentHand;
+    if(handBox.checked){
+      if(currentHandSelection.size>=8){handBox.checked=false;toast("Current hand is limited to eight cards.");return;}
+      currentHandSelection.add(id);
+    }else{
+      currentHandSelection.delete(id);discardSelection.delete(id);
+    }
+    renderDeck();
+  }else if(discardBox){
+    const id=discardBox.dataset.discardTarget;
+    if(discardBox.checked){
+      const allowance=Number($("#blindDiscardsRemaining").value||0);
+      if(discardSelection.size>=allowance){discardBox.checked=false;toast("Discard targets cannot exceed your remaining discards.");return;}
+      discardSelection.add(id);
+    }else discardSelection.delete(id);
+    updateBlindSelectionCount();
+  }
+}
+function blindStatsHtml(label,stats){
+  if(!stats)return "";
+  return '<article class="blind-stat-card"><strong>'+esc(label)+'</strong>'+
+    '<div class="blind-clear-rate">'+(stats.clearProbability*100).toFixed(1)+'%</div><small>Estimated Blind-clear chance · '+stats.clearedTrials+'/'+$("#blindTrials").value+' trials</small>'+
+    '<div class="blind-stat-grid">'+
+      '<span>Average total<strong>'+formatScore(stats.averageTotalScore)+'</strong></span>'+
+      '<span>10th percentile<strong>'+formatScore(stats.p10TotalScore)+'</strong></span>'+
+      '<span>Median total<strong>'+formatScore(stats.medianTotalScore)+'</strong></span>'+
+      '<span>90th percentile<strong>'+formatScore(stats.p90TotalScore)+'</strong></span>'+
+    '</div>'+
+    '<p class="blind-hand-averages">Average score by hand: '+stats.averageScorePerHand.map((value,index)=>"H"+(index+1)+" "+formatScore(value)).join(" · ")+'</p>'+
+    '<p class="blind-hand-averages">Best-hand types: '+Object.entries(stats.handTypeCounts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,count])=>esc(name)+" ("+count+")").join(" · ")+'</p></article>';
+}
+function renderBlindResult(result){
+  const target=$("#blindResults");
+  if(!result.complete){
+    target.innerHTML='<div class="blind-error"><strong>Simulation blocked</strong><ul>'+result.blockers.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul></div>';
+    return;
+  }
+  const selected=result.selected;
+  const delta=selected?(selected.clearProbability-result.keep.clearProbability)*100:0;
+  const decision=selected
+    ?(result.recommendation==="selected-discard"?"Selected discard performs better":"Keep the current hand performs better or ties")
+    :"No discard comparison selected";
+  target.innerHTML=
+    '<div class="blind-result-heading"><div><span class="eyebrow">ESTIMATED OUTCOME</span><h3>Blind target: '+formatScore(result.target)+'</h3><p>'+result.trials+' trials · '+result.handsRemaining+' hands per trial · '+result.deckSize+' cards in full deck</p></div><span class="pill">'+(result.keep.clearProbability>=.8?"High estimate":result.keep.clearProbability>=.4?"Uncertain":"Low estimate")+'</span></div>'+
+    '<div class="blind-result-grid">'+blindStatsHtml("KEEP CURRENT HAND",result.keep)+blindStatsHtml("AFTER SELECTED DISCARD",selected)+'</div>'+
+    '<div class="blind-recommendation"><strong>Discard comparison</strong><p>'+esc(decision)+'. '+(selected?("Clear-rate difference: "+(delta>=0?"+":"")+delta.toFixed(1)+" percentage points. "):"Select cards to discard to compare the alternative. ")+esc(result.recommendationReason)+'</p></div>'+
+    '<div class="blind-warnings">'+result.warnings.map(item=>'<p>'+esc(item)+'</p>').join("")+'</div>'+
+    ($("#bossRestrictionNote").value.trim()?'<p class="blind-boss-warning">Boss restriction entered for reference only: '+esc($("#bossRestrictionNote").value.trim())+'. It was not applied to the scoring calculations.</p>':"");
+}
+function runBlindSimulation(){
+  try{
+    const ids=[...currentHandSelection];
+    const discardIds=[...discardSelection];
+    const jokerSlots=(runState?.owned||[]).filter(Boolean).map(slot=>({
+      cardId:slot.cardId,edition:slot.edition||"Base"
+    }));
+    const context={
+      ...(scenario?.context||{}),
+      roundNumber:stageOrdinal(runState?.stage||"1-1"),
+      money:Number(runState?.money??scenario?.context?.money??0),
+      handLevels:{...(scenario?.context?.handLevels||{}),...(deckState?.handLevels||{})}
+    };
+    const result=simulateBlindSurvival({
+      deckState,currentHandIds:ids,discardIds,jokers:jokerSlots,catalog,context,
+      blindTarget:$("#blindTarget").value,
+      handsRemaining:$("#blindHandsRemaining").value,
+      discardsRemaining:$("#blindDiscardsRemaining").value,
+      trials:$("#blindTrials").value
+    });
+    renderBlindResult(result);
+  }catch(error){
+    $("#blindResults").innerHTML='<div class="blind-error">'+esc(error.message)+'</div>';
+  }
+}
+
 function updateDeckTargetCount(){
   const count=$("#deckCardList [data-deck-target]:checked").length;
   $("#deckTargetCount").textContent=count+" selected";
@@ -313,6 +405,7 @@ function handleDeckCardActions(event){
     }catch(error){showDeckOperation(error.message,"warning");}
   }
   if(event.target.matches("[data-deck-target]"))updateDeckTargetCount();
+  if(event.target.matches("[data-current-hand],[data-discard-target]"))handleBlindCardSelection(event);
 }
 
 function renderScenarioStatus(){
@@ -481,6 +574,14 @@ function refreshRun(){
   toast("Run and scoring scenario refreshed from local browser storage.");
 }
 function bind(){
+  $("#simulateBlindSurvival").addEventListener("click",runBlindSimulation);
+  $("#blindDiscardsRemaining").addEventListener("change",()=>{
+    const limit=Number($("#blindDiscardsRemaining").value||0);
+    if(discardSelection.size>limit){
+      discardSelection=new Set([...discardSelection].slice(0,limit));
+      renderDeck();
+    }
+  });
   $("#initializeDeck").addEventListener("click",initializeStandardDeck);
   $("#confirmFullDeck").addEventListener("click",confirmFullDeck);
   $("#addDeckCard").addEventListener("click",addManualDeckCard);
