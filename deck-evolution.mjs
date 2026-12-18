@@ -88,6 +88,7 @@ export function getDeckMetrics(input){
     fullDeckSize:state.cards.length,
     stoneCardsInDeck:state.cards.filter(card=>card.enhancement==="Stone").length,
     enhancedCardsInDeck:state.cards.filter(card=>card.enhancement!=="Base").length,
+    unmodeledSeals:state.cards.filter(card=>["Blue","Purple"].includes(card.seal)).length,
     cardsAddedCurrent:state.stats.cardsAddedTotal,
     cardsDestroyedCurrent:state.stats.cardsDestroyedTotal,
     handLevels:{...state.handLevels},
@@ -98,15 +99,16 @@ export function getDeckMetrics(input){
 export function addDeckCard(input,cardInput){
   const state=normalizeDeckState(input);
   if(state.cards.length>=MAX_DECK_CARDS)throw new Error("The deck model is limited to 208 cards.");
-  const rank=cardInput?.enhancement==="Stone"?null:allowed(cardInput?.rank,DECK_RANKS,null);
-  const suit=cardInput?.enhancement==="Stone"?null:allowed(cardInput?.suit,DECK_SUITS,null);
-  if(!rank)throw new Error("Choose a valid rank.");
-  if(!suit)throw new Error("Choose a valid suit.");
+  const enhancement=allowed(cardInput.enhancement,DECK_ENHANCEMENTS,"Base");
+  const rank=enhancement==="Stone"?null:allowed(cardInput?.rank,DECK_RANKS,null);
+  const suit=enhancement==="Stone"?null:allowed(cardInput?.suit,DECK_SUITS,null);
+  if(enhancement!=="Stone"&&!rank)throw new Error("Choose a valid rank.");
+  if(enhancement!=="Stone"&&!suit)throw new Error("Choose a valid suit.");
   const id=String(cardInput.instanceId||("manual-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));
   if(state.cards.some(card=>card.instanceId===id))throw new Error("That card ID already exists.");
   state.cards.push({
     instanceId:id,rank,suit,
-    enhancement:allowed(cardInput.enhancement,DECK_ENHANCEMENTS,"Base"),
+    enhancement,
     edition:allowed(cardInput.edition,DECK_EDITIONS,"Base"),
     seal:allowed(cardInput.seal,DECK_SEALS,"None"),
     level:Math.max(1,Math.floor(Number(cardInput.level)||1))
@@ -121,10 +123,9 @@ export function removeDeckCard(input,instanceId){
   const index=state.cards.findIndex(card=>card.instanceId===instanceId);
   if(index<0)throw new Error("The selected deck card no longer exists.");
   const [removed]=state.cards.splice(index,1);
-  state.stats.cardsDestroyedTotal++;
   state.history.push({
-    action:"Manual removal",card:cardLabel(removed),
-    note:"Removed from the modeled deck. Confirm this was destroyed in-game before using destruction-based Joker counters."
+    action:"Manual deck correction",card:cardLabel(removed),
+    note:"Removed from the modeled snapshot only. Manual corrections do not increment the in-game destruction counter."
   });
   state.history=state.history.slice(-60);
   return state;
@@ -256,7 +257,10 @@ export function previewConsumable(cardId,selectedIds=[],deckInput,runContext={})
     if(state.cards.length+rule.copies>MAX_DECK_CARDS)throw new Error("There is not enough modeled deck capacity for two copies.");
     const donor=selected[0];
     for(let n=1;n<=rule.copies;n++){
-      const copy={...donor,instanceId:donor.instanceId+"-copy-"+(state.stats.cardsAddedTotal+n)+"-"+Date.now()};
+      const baseId=donor.instanceId+"-mirror-copy-"+(state.stats.cardsAddedTotal+n);
+      let copyId=baseId,suffix=1;
+      while(cards.some(card=>card.instanceId===copyId))copyId=baseId+"-"+(suffix++);
+      const copy={...donor,instanceId:copyId};
       cards.push(copy);
       changes.push("Added "+cardLabel(copy));
     }
@@ -281,7 +285,7 @@ export function previewConsumable(cardId,selectedIds=[],deckInput,runContext={})
   state.cards=cards;
   state.initialized=true;
   state.usedInventoryKeys.push(keyFor(cardId,runContext.inventoryIndex));
-  if(cardId.startsWith("prop-")||cardId.startsWith("ghost-"))state.lastPropOrAstrologyId=cardId;
+  if(cardId.startsWith("prop-"))state.lastPropOrAstrologyId=cardId;
   withHistory(state,{
     cardId,cardName:rule.name,changes,note:notes.join(" "),
     targetIds:selected.map(card=>card.instanceId)
