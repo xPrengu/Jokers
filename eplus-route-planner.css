@@ -64,3 +64,44 @@
 .deck-edit-fields select{min-width:0;width:100%;height:28px;padding:4px 6px;border:1px solid #3c5145;border-radius:5px;background:#101811;color:var(--text);font-size:8px}
 .deck-edit-fields button{grid-column:1/-1}
 @media(max-width:640px){.deck-card-row{grid-template-columns:20px minmax(64px,1fr) auto auto auto}.deck-card-tags{max-width:92px}.deck-card-edit summary{padding:5px}}
+
+
+/* Blind Survival & Draw Simulation */
+.blind-survival-panel{border-color:#3d5849;background:linear-gradient(145deg,#141e19,#13181f 45%)}
+.blind-input-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.blind-boss-note{margin:10px 0}
+.blind-boss-note small{display:block;color:var(--muted);font-size:8px;line-height:1.5;margin-top:4px}
+.blind-selection-summary{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0;color:#b8d8c1;font-size:8px;font-weight:850}
+.blind-results{margin-top:13px}
+.blind-result-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;padding:11px;border:1px solid #355441;border-radius:9px;background:#101a15}
+.blind-result-heading h3{font-size:14px;margin:4px 0}
+.blind-result-heading p{font-size:8px;color:var(--muted);margin:0}
+.blind-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.blind-stat-card{min-width:0;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2)}
+.blind-stat-card>strong{display:block;font-size:8px;letter-spacing:.07em}
+.blind-clear-rate{font-size:27px;font-weight:900;color:#c5efd0;letter-spacing:-.04em;margin-top:5px;font-variant-numeric:tabular-nums}
+.blind-stat-card>small{font-size:7px;color:var(--muted)}
+.blind-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.blind-stat-grid span{font-size:7px;color:var(--muted);padding:7px;border-radius:6px;background:#10161b}
+.blind-stat-grid strong{display:block;color:var(--text);font-size:10px;margin-top:3px;font-variant-numeric:tabular-nums}
+.blind-hand-averages{font-size:7px;line-height:1.5;color:var(--muted);margin:8px 0 0}
+.blind-recommendation{padding:10px;margin-top:10px;border:1px solid #4a614f;border-radius:8px;background:#142019}
+.blind-recommendation strong{font-size:8px}
+.blind-recommendation p,.blind-warnings p,.blind-boss-warning{font-size:8px;line-height:1.5;color:var(--muted);margin:5px 0 0}
+.blind-boss-warning{padding:8px;border:1px solid #705b34;border-radius:7px;background:#211b11;color:#e4d4b2}
+.blind-error{padding:10px;border:1px solid #754747;border-radius:8px;background:#241515;color:#f0c7c7;font-size:8px;line-height:1.5}
+.blind-error ul{margin:6px 0 0;padding-left:17px}
+.deck-card-row{grid-template-columns:17px 17px 17px minmax(65px,1fr) auto auto auto}
+.deck-card-row input[data-current-hand],.deck-card-row input[data-discard-target]{width:13px;height:13px;accent-color:#7fc895}
+.deck-card-row input[data-discard-target]{accent-color:#e0b66d}
+.deck-card-row input:disabled{opacity:.25}
+@media(max-width:850px){.blind-input-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .blind-input-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .blind-result-grid{grid-template-columns:1fr}
+  .blind-clear-rate{font-size:24px}
+  .deck-card-row{grid-template-columns:15px 15px 15px minmax(48px,1fr) auto auto auto;gap:5px;padding:6px 5px}
+  .deck-card-row .deck-card-tags{max-width:58px}
+  .deck-card-row .deck-card-edit summary{font-size:6px;padding:5px 4px}
+  .deck-card-row .tiny-button{font-size:6px;padding:4px 5px}
+}
