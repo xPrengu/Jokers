@@ -2,9 +2,12 @@ import { evaluateHand } from "./scoring-engine.mjs";
 import { getDeckMetrics, normalizeDeckState } from "./deck-evolution.mjs";
 
 const MAX_TRIALS=500;
-const MAX_SCORE_EVALUATIONS=250000;
+const MAX_SCORE_EVALUATIONS=750000;
+const MIN_SAFE_TRIALS=10;
 const MAX_HANDS=10;
 const MAX_DISCARDS=5;
+const MAX_DISCARD_ACTIONS_PER_HAND=2;
+const LOOKAHEAD_WEIGHT=0.65;
 
 export function simulateBlindSurvival(input={}){
   const state=normalizeDeckState(input.deckState);
@@ -12,15 +15,15 @@ export function simulateBlindSurvival(input={}){
   const blockers=[];
   const warnings=[
     "This is a Monte Carlo estimate, not a guarantee. Results depend on the current deck snapshot and entered run state.",
-    "The simulator greedily plays the highest-scoring supported hand, keeps unplayed cards, and refills from the remaining deck.",
-    "The discard advisor ranks cards by how often they appear in the top-scoring combinations of the current hand. It then tests that shortlist through the same draw simulation; it is not an exhaustive discard or game-tree solver.",
-    "Discard-triggered Joker effects, later discard decisions, future Joker scaling, shop actions, and unmodeled Boss Blind rules are not simulated.",
-    "Random card/Joker outcomes are sampled with seeded rolls, not analytically averaged. The greedy policy may therefore differ from an optimal human decision."
+    "Each simulated hand can use up to two discard actions. The planner tests discard candidates with sampled replacement draws, then chooses a scoring play.",
+    "Play selection uses a one-hand lookahead on a small set of candidate plays to estimate the value of cards kept for the next hand.",
+    "Dynamic Joker growth, discard-triggered Joker effects, random consumable effects, shop actions, and unmodeled Boss Blind rules are not simulated."
   ];
   if(!metrics.complete)blockers.push("Confirm a complete Deck Evolution snapshot before running blind survival.");
   if(metrics.unmodeledSeals)warnings.push(metrics.unmodeledSeals+" Blue/Purple or custom seal card(s) are present. Their downstream creation triggers are not modeled.");
   if(metrics.unmodeledEnhancements)warnings.push(metrics.unmodeledEnhancements+" custom enhancement(s) are present. Their scoring effects are not modeled.");
   if(metrics.unmodeledEditions)warnings.push(metrics.unmodeledEditions+" custom edition(s) are present. Their scoring effects are not modeled.");
+
   const ids=Array.isArray(input.currentHandIds)?input.currentHandIds.map(String):[];
   const unique=[...new Set(ids)];
   if(unique.length!==ids.length)blockers.push("Current hand contains duplicate card selections.");
@@ -30,25 +33,29 @@ export function simulateBlindSurvival(input={}){
   const byId=new Map(state.cards.map(card=>[card.instanceId,card]));
   const currentHand=unique.map(id=>byId.get(id));
   if(currentHand.some(card=>!card))blockers.push("One or more selected current-hand cards are missing from the deck snapshot.");
+
   const discardIds=Array.isArray(input.discardIds)?input.discardIds.map(String):[];
   if(new Set(discardIds).size!==discardIds.length)blockers.push("Discard selection contains duplicate cards.");
   if(discardIds.some(id=>!unique.includes(id)))blockers.push("Every discard target must also be selected in the current hand.");
   const discardLimit=clampInt(input.discardsRemaining,0,MAX_DISCARDS,3);
   if(discardIds.length>discardLimit)blockers.push("Selected discards exceed the remaining discard count.");
+  if(discardIds.length>=handSize&&discardIds.length)blockers.push("Keep at least one card in hand when selecting a manual discard.");
+
   const handsRemaining=clampInt(input.handsRemaining,1,MAX_HANDS,4);
   const requestedTrials=clampInt(input.trials,25,MAX_TRIALS,250);
   const target=Number(input.blindTarget);
   if(!Number.isFinite(target)||target<=0)blockers.push("Enter a valid next-Blind score requirement greater than zero.");
+
   const jokers=Array.isArray(input.jokers)?input.jokers:[];
   const catalog=Array.isArray(input.catalog)?input.catalog:[];
   const context=input.context&&typeof input.context==="object"?input.context:{};
   if(blockers.length)return blocked(blockers,warnings);
 
   const drawPool=state.cards.filter(card=>!unique.includes(card.instanceId));
-  if(drawPool.length===0)blockers.push("No cards remain in the draw pile after accounting for the current hand.");
+  if(!drawPool.length)blockers.push("No cards remain in the draw pile after accounting for the current hand.");
+  if(blockers.length)return blocked(blockers,warnings);
+
   const maxPlay=jokers.some(slot=>slot?.cardId==="joker-hat-trick")?3:5;
-  const candidateCount=chooseCount(handSize,Math.min(handSize,maxPlay));
-  const baseSeed=Number.isFinite(Number(input.seed))?Math.floor(Number(input.seed)):1;
   const common={
     jokers,catalog,
     context:{
@@ -61,48 +68,63 @@ export function simulateBlindSurvival(input={}){
       handLevels:{...(context.handLevels||{}),...metrics.handLevels}
     }
   };
-  const suggestion=suggestFirstHandDiscards(currentHand,maxPlay,discardLimit,common,baseSeed);
-  if(suggestion.blockers.length)blockers.push(...suggestion.blockers);
-  if(blockers.length)return blocked(blockers,warnings);
+  const baseSeed=Number.isFinite(Number(input.seed))?Math.floor(Number(input.seed)):1;
+  const config=makeDecisionConfig(handSize,maxPlay,discardLimit);
+  const previewState={drawPile:drawPool.map(cloneCard),discardPile:[]};
+  shuffle(previewState.drawPile,mulberry32(baseSeed+7919));
+  const previewInput=turnInput(common,0,handsRemaining);
+  const previewOptions=rankPlayOptions(currentHand,previewInput,baseSeed+97,"all");
+  if(!previewOptions.complete)return blocked(previewOptions.blockers,warnings);
+  const preview=chooseDiscardAction({
+    hand:currentHand,state:previewState,options:previewOptions.options,
+    input:previewInput,handSize,maxPlay,discardsLeft:discardLimit,
+    handsLeft:handsRemaining,seed:baseSeed+104729,config
+  });
+  if(!preview.complete)return blocked(preview.blockers,warnings);
 
-  const sameDiscardSet=(left,right)=>left.length===right.length&&left.every(id=>right.includes(id));
-  const suggestionMatchesManual=suggestion.discardIds.length>0&&sameDiscardSet(suggestion.discardIds,discardIds);
-  const batches=1+(suggestion.discardIds.length&&!suggestionMatchesManual?1:0)+(discardIds.length&&!suggestionMatchesManual?1:0);
-  const workForRanking=candidateCount;
-  const maxSafeTrials=Math.floor((MAX_SCORE_EVALUATIONS-workForRanking)/(handsRemaining*candidateCount*batches));
-  if(maxSafeTrials<25)blockers.push("This hand-size / hands-remaining combination exceeds the mobile simulation work limit. Reduce hands remaining or use a smaller current hand.");
-  if(blockers.length)return blocked(blockers,warnings);
+  const suggestion=preview.choice?.discardIds||[];
+  const suggestedRanks=preview.ranks||[];
+  const suggestionReason=preview.reason;
+  const suggestionMatchesManual=setsEqual(suggestion,discardIds);
+  const hasManual=discardIds.length>0&&!suggestionMatchesManual;
+
+  const playCount=allPlayCount(handSize,maxPlay);
+  const maxPlayCount=chooseCount(handSize,Math.min(handSize,maxPlay));
+  const adaptiveTurnWork=
+    (config.discardActionsPerHand+1)*playCount+
+    config.lookaheadCandidates*maxPlayCount+
+    config.discardActionsPerHand*config.discardCandidates*config.discardRollouts*maxPlayCount;
+  const noDiscardTurnWork=playCount+config.lookaheadCandidates*maxPlayCount;
+  const previewWork=playCount+config.discardCandidates*config.discardRollouts*maxPlayCount;
+  const strategyWork=handsRemaining*(adaptiveTurnWork+noDiscardTurnWork+(hasManual?adaptiveTurnWork:0));
+  const maxSafeTrials=Math.floor((MAX_SCORE_EVALUATIONS-previewWork)/Math.max(1,strategyWork));
+  if(maxSafeTrials<MIN_SAFE_TRIALS){
+    blockers.push("This hand-size / remaining-hands combination exceeds the mobile simulation work limit. Reduce the current hand size or hands remaining.");
+    return blocked(blockers,warnings);
+  }
   const trials=Math.min(requestedTrials,maxSafeTrials);
-  if(trials<requestedTrials)warnings.push("Trial count was reduced from "+requestedTrials+" to "+trials+" to keep the simulation within the mobile performance budget.");
-  if(!suggestion.discardIds.length)warnings.push(suggestion.reason);
+  if(trials<requestedTrials)warnings.push("Trial count was reduced from "+requestedTrials+" to "+trials+" to keep the multi-hand search within the mobile performance budget.");
 
-  const keep=runBatch({currentHand,handSize,discardIds:[],drawPool,common,target,handsRemaining,trials,seed:baseSeed});
-  const suggested=suggestion.discardIds.length
-    ?(suggestionMatchesManual
-      ?runBatch({currentHand,handSize,discardIds:suggestion.discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed})
-      :runBatch({currentHand,handSize,discardIds:suggestion.discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed}))
-    :null;
-  const selected=discardIds.length
-    ?(suggestionMatchesManual?suggested:runBatch({currentHand,handSize,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed}))
-    :null;
-  if(!keep.complete||suggested&&!suggested.complete||selected&&!selected.complete){
-    return blocked([...new Set([...(keep.blockers||[]),...(suggested?.blockers||[]),...(selected?.blockers||[])])],warnings);
+  const runArgs={currentHand,handSize,drawPool,common,target,handsRemaining,trials,seed:baseSeed,maxPlay,config};
+  const keep=runBatch({...runArgs,policy:"no-discard",manualDiscardIds:[]});
+  const suggested=runBatch({...runArgs,policy:"adaptive",manualDiscardIds:[]});
+  const selected=hasManual
+    ?runBatch({...runArgs,policy:"manual",manualDiscardIds:discardIds})
+    :suggestionMatchesManual&&discardIds.length?suggested:null;
+  if(!keep.complete||!suggested.complete||selected&&!selected.complete){
+    return blocked([...new Set([...(keep.blockers||[]),...(suggested.blockers||[]),...(selected?.blockers||[])])],warnings);
   }
 
-  const options=[{key:"keep",stats:keep}];
-  if(suggested)options.push({key:"suggested-discard",stats:suggested});
-  if(selected&&!suggestionMatchesManual)options.push({key:"selected-discard",stats:selected});
-  const best=options.reduce((current,next)=>{
-    if(next.stats.clearProbability>current.stats.clearProbability+0.0001)return next;
-    if(Math.abs(next.stats.clearProbability-current.stats.clearProbability)<=0.0001&&next.stats.averageTotalScore>current.stats.averageTotalScore)return next;
-    return current;
-  });
-  let recommendation=best.key;
-  if(suggestionMatchesManual&&best.key==="suggested-discard")recommendation="selected-discard";
+  const options=[
+    {key:"keep",stats:keep},
+    {key:"suggested-discard",stats:suggested}
+  ];
+  if(selected)options.push({key:"selected-discard",stats:selected});
+  const best=chooseBestStrategy(options);
   const reasons={
-    keep:"Keeping the current hand performed at least as well as the tested discard options in this simulation.",
-    "suggested-discard":"The discard advisor's suggested cards produced the strongest estimated result among the tested options.",
-    "selected-discard":"Your selected discard produced the strongest estimated result among the tested options."
+    keep:"The no-discard policy performed at least as well as the adaptive options in this simulation.",
+    "suggested-discard":"The adaptive multi-hand planner produced the strongest estimated result.",
+    "selected-discard":"Your manually selected first discard followed by adaptive decisions produced the strongest estimated result."
   };
   return {
     complete:true,
@@ -114,102 +136,112 @@ export function simulateBlindSurvival(input={}){
     deckSize:metrics.fullDeckSize,
     currentHandSize:handSize,
     selectedDiscardCount:discardIds.length,
-    suggestedDiscardIds:suggestion.discardIds,
-    suggestedDiscardRanks:suggestion.ranks,
-    suggestionReason:suggestion.reason,
+    suggestedDiscardIds:suggestion,
+    suggestedDiscardRanks:suggestedRanks,
+    suggestionReason,
     keep,
     suggested,
     selected,
-    suggestionMatchesManual,
-    recommendation,
-    recommendationReason:reasons[recommendation],
+    suggestionMatchesManual:suggestionMatchesManual&&discardIds.length>0,
+    recommendation:best.key,
+    recommendationReason:reasons[best.key],
+    decisionModel:{
+      lookaheadWeight:LOOKAHEAD_WEIGHT,
+      lookaheadCandidates:config.lookaheadCandidates,
+      discardCandidatesPerDecision:config.discardCandidates,
+      discardRollouts:config.discardRollouts,
+      maxDiscardActionsPerHand:config.discardActionsPerHand,
+      estimatedScoreEvaluations:previewWork+trials*strategyWork
+    },
     warnings
   };
 }
 
-function suggestFirstHandDiscards(currentHand,maxPlay,discardLimit,common,seed){
-  if(discardLimit<1)return {discardIds:[],ranks:[],blockers:[],reason:"No discards remain, so the advisor did not propose a discard."};
-  if(currentHand.length<=maxPlay)return {discardIds:[],ranks:[],blockers:[],reason:"Every card in the current hand can be used in one scoring play; no automatic discard was proposed."};
-  const groups=combinations(currentHand,Math.min(maxPlay,currentHand.length));
-  const ranked=[];
-  const blockers=[];
-  for(let index=0;index<groups.length;index++){
-    const playedCards=groups[index];
-    const result=evaluateHand({
-      ...common,
-      playedCards,
-      heldCards:currentHand.filter(card=>!playedCards.some(played=>played.instanceId===card.instanceId)),
-      rng:mulberry32(seed+index*8191+97)
-    });
-    if(!result.complete){
-      blockers.push(...(result.blockers||[]));
-      return {discardIds:[],ranks:[],blockers:[...new Set(blockers)].slice(0,12),reason:"The current-hand discard ranking could not be completed."};
-    }
-    ranked.push({score:result.score,ids:playedCards.map(card=>card.instanceId)});
-  }
-  ranked.sort((a,b)=>b.score-a.score);
-  const topCount=Math.max(1,Math.ceil(ranked.length*.1));
-  const top=ranked.slice(0,topCount);
-  const useCounts=new Map(currentHand.map(card=>[card.instanceId,0]));
-  for(const candidate of top){
-    for(const id of candidate.ids)useCounts.set(id,(useCounts.get(id)||0)+1);
-  }
-  const ranks=currentHand.map(card=>({
-    id:card.instanceId,
-    topPlayCount:useCounts.get(card.instanceId)||0,
-    topPlayRate:(useCounts.get(card.instanceId)||0)/top.length
-  })).sort((a,b)=>a.topPlayCount-b.topPlayCount||a.topPlayRate-b.topPlayRate);
-  const discardIds=ranks.slice(0,Math.min(discardLimit,currentHand.length-maxPlay)).map(item=>item.id);
+function makeDecisionConfig(handSize,maxPlay,discardLimit){
+  const compactHand=handSize<=9;
   return {
-    discardIds,
-    ranks,
-    blockers:[],
-    reason:discardIds.length
-      ?"Suggested cards are the least frequent contributors among the top 10% of currently available scoring combinations. Their value is then checked against simulated draws."
-      :"No discard candidate could be separated from the top-scoring current-hand combinations."
+    lookaheadCandidates:compactHand?Math.min(maxPlay,5):handSize===10?2:1,
+    discardCandidates:discardLimit===0?0:compactHand?Math.min(3,discardLimit):1,
+    discardRollouts:compactHand?2:1,
+    discardActionsPerHand:discardLimit===0?0:handSize<=10?2:1
   };
 }
 
-function runBatch({currentHand,handSize,discardIds,drawPool,common,target,handsRemaining,trials,seed}){
+function runBatch({currentHand,handSize,drawPool,common,target,handsRemaining,trials,seed,maxPlay,config,policy,manualDiscardIds}){
   const totals=[];
   const handScores=Array.from({length:handsRemaining},()=>[]);
   const handTypes={};
   const blockers=[];
   let cleared=0,invalid=0;
+  let totalDiscards=0,totalDiscardActions=0,totalHandsPlayed=0,totalCardsPlayed=0;
   for(let trial=0;trial<trials;trial++){
-    const rng=mulberry32(seed+trial*104729);
-    const pile=drawPool.slice();
-    shuffle(pile,rng);
-    const discarded=new Set(discardIds);
-    let hand=currentHand.filter(card=>!discarded.has(card.instanceId)).map(cloneCard);
-    const draw=(count)=>{
-      for(let i=0;i<count&&pile.length;i++)hand.push(cloneCard(pile.pop()));
-    };
-    draw(Math.max(0,handSize-hand.length));
-    let total=0,valid=true;
+    const drawRng=mulberry32(seed+trial*104729+17);
+    const simState={drawPile:drawPool.map(cloneCard),discardPile:[]};
+    shuffle(simState.drawPile,drawRng);
+    let hand=currentHand.map(cloneCard);
+    let total=0,valid=true,discardsUsed=0,discardActions=0,handsPlayed=0,cardsPlayed=0;
+
     for(let turn=0;turn<handsRemaining&&hand.length;turn++){
-      const result=bestPlay(hand,{
-        ...common,
-        context:{
-          ...common.context,
-          handNumberInRound:Math.max(1,Number(common.context.handNumberInRound)||1)+turn,
-          isFinalHandOfRound:Boolean(common.context.isFinalHandOfRound)||turn===handsRemaining-1
-        }
-      },seed+trial*104729+turn*15485863);
-      if(!result.complete){
-        valid=false;
-        blockers.push(...result.blockers);
-        break;
+      const input=turnInput(common,turn,handsRemaining);
+      let turnDiscardActions=0;
+
+      if(policy==="manual"&&turn===0&&manualDiscardIds.length){
+        const applied=applyDiscard(hand,simState,manualDiscardIds,drawRng,handSize);
+        if(!applied.complete){valid=false;blockers.push(...applied.blockers);break;}
+        hand=applied.hand;
+        discardsUsed+=manualDiscardIds.length;
+        discardActions++;
+        turnDiscardActions++;
       }
-      total+=result.score;
-      handScores[turn].push(result.score);
-      handTypes[result.hand.type]=(handTypes[result.hand.type]||0)+1;
-      const used=new Set(result.playedCards.map(card=>card.instanceId));
+
+      let optionsResult=null;
+      while(policy!=="no-discard"&&discardsUsed<MAX_DISCARDS&&
+        discardActions<MAX_DISCARDS&&turnDiscardActions<config.discardActionsPerHand){
+        optionsResult=rankPlayOptions(hand,input,seed+trial*104729+turn*15485863+turnDiscardActions*8191,"all");
+        if(!optionsResult.complete){valid=false;blockers.push(...optionsResult.blockers);break;}
+        const decision=chooseDiscardAction({
+          hand,state:simState,options:optionsResult.options,input,handSize,maxPlay,
+          discardsLeft:Math.min(MAX_DISCARDS-discardsUsed,MAX_DISCARDS-discardActions),
+          handsLeft:handsRemaining-turn,seed:seed+trial*104729+turn*15485863+turnDiscardActions*65537,
+          config
+        });
+        if(!decision.complete){valid=false;blockers.push(...decision.blockers);break;}
+        if(!decision.choice)break;
+        const applied=applyDiscard(hand,simState,decision.choice.discardIds,drawRng,handSize);
+        if(!applied.complete){valid=false;blockers.push(...applied.blockers);break;}
+        hand=applied.hand;
+        discardsUsed+=decision.choice.discardIds.length;
+        discardActions++;
+        turnDiscardActions++;
+      }
+      if(!valid)break;
+
+      optionsResult=rankPlayOptions(hand,input,seed+trial*104729+turn*15485863+turnDiscardActions*99991,"all");
+      if(!optionsResult.complete){valid=false;blockers.push(...optionsResult.blockers);break;}
+      const chosen=choosePlayWithLookahead({
+        options:optionsResult.options,hand,state:simState,handSize,maxPlay,
+        common,turn,handsRemaining,seed:seed+trial*104729+turn*15485863+31337,config
+      });
+      if(!chosen.complete){valid=false;blockers.push(...chosen.blockers);break;}
+
+      total+=chosen.play.score;
+      handScores[turn].push(chosen.play.score);
+      handTypes[chosen.play.hand.type]=(handTypes[chosen.play.hand.type]||0)+1;
+      const used=new Set(chosen.play.playedCards.map(card=>card.instanceId));
+      cardsPlayed+=used.size;
+      const played=hand.filter(card=>used.has(card.instanceId));
+      simState.discardPile.push(...played);
       hand=hand.filter(card=>!used.has(card.instanceId));
-      draw(Math.max(0,handSize-hand.length));
+      hand.push(...drawCards(simState,Math.max(0,handSize-hand.length),drawRng));
+      handsPlayed++;
     }
+
     if(!valid){invalid++;continue;}
     totals.push(total);
+    totalDiscards+=discardsUsed;
+    totalDiscardActions+=discardActions;
+    totalHandsPlayed+=handsPlayed;
+    totalCardsPlayed+=cardsPlayed;
     if(total>=target)cleared++;
   }
   if(invalid>0)return {complete:false,blockers:[...new Set(blockers)].slice(0,12)};
@@ -224,36 +256,195 @@ function runBatch({currentHand,handSize,discardIds,drawPool,common,target,handsR
     p90TotalScore:quantile(sorted,.9),
     averageScorePerHand:handScores.map(scores=>mean(scores)),
     handTypeCounts:handTypes,
+    averageDiscardsUsed:totalDiscards/trials,
+    averageDiscardActions:totalDiscardActions/trials,
+    averageHandsPlayed:totalHandsPlayed/trials,
+    averageCardsPlayedPerHand:totalHandsPlayed?totalCardsPlayed/totalHandsPlayed:0,
+    averageDiscardsRemaining:(trials*MAX_DISCARDS-totalDiscards)/trials,
     sampleTotals:totals.slice(0,Math.min(30,totals.length))
   };
 }
 
-function bestPlay(hand,input,seed){
-  const maxPlay=input.jokers.some(slot=>slot?.cardId==="joker-hat-trick")?3:5;
-  const size=Math.min(maxPlay,hand.length);
-  if(size<1)return {complete:false,blockers:["No cards are available to play."]};
-  const groups=combinations(hand,size);
-  let best=null;
-  const blockers=[];
-  for(let index=0;index<groups.length;index++){
-    const playedCards=groups[index];
-    const result=evaluateHand({
-      ...input,
-      playedCards,
-      heldCards:hand.filter(card=>!playedCards.some(played=>played.instanceId===card.instanceId)),
-      rng:mulberry32(seed+index*8191)
-    });
-    if(!result.complete){
-      blockers.push(...(result.blockers||[]));
-      return {complete:false,blockers:[...new Set(blockers)].slice(0,12)};
-    }
-    if(!best||result.score>best.score){
-      best={complete:true,score:result.score,hand:result.hand,playedCards};
-    }
+function chooseDiscardAction({hand,state,options,input,handSize,maxPlay,discardsLeft,handsLeft,seed,config}){
+  if(!discardsLeft||!config.discardCandidates||hand.length<2){
+    return {complete:true,choice:null,ranks:[],reason:"No eligible discard remains for this decision."};
   }
-  return best||{complete:false,blockers:[...new Set(blockers)].slice(0,12)};
+  const ranks=rankCardsForDiscard(hand,options);
+  const maxCount=Math.min(discardsLeft,MAX_DISCARDS,hand.length-1);
+  if(maxCount<1)return {complete:true,choice:null,ranks,reason:"The current hand is too small to discard safely."};
+  const sizes=config.discardCandidates===1
+    ?[maxCount]
+    :[1,Math.ceil(maxCount/2),maxCount].filter((size,index,array)=>size<=maxCount&&array.indexOf(size)===index);
+  let best=null;
+  for(let candidateIndex=0;candidateIndex<sizes.length;candidateIndex++){
+    const count=sizes[candidateIndex];
+    const discardIds=ranks.slice(0,count).map(item=>item.id);
+    let expected=0;
+    for(let rollout=0;rollout<config.discardRollouts;rollout++){
+      const trialState=copyPiles(state);
+      const discarded=hand.filter(card=>discardIds.includes(card.instanceId));
+      trialState.discardPile.push(...discarded.map(cloneCard));
+      const remaining=hand.filter(card=>!discardIds.includes(card.instanceId)).map(cloneCard);
+      const rng=mulberry32(seed+candidateIndex*65537+rollout*104729+count*8191);
+      remaining.push(...drawCards(trialState,count,rng));
+      const result=bestMaxPlay(remaining,input,seed+candidateIndex*65537+rollout*104729+count*8191+97);
+      if(!result.complete)return {complete:false,blockers:result.blockers};
+      expected+=result.score;
+    }
+    expected/=config.discardRollouts;
+    if(!best||expected>best.expectedScore)best={discardIds,expectedScore:expected,count};
+  }
+  const currentScore=options[0]?.score||0;
+  const scarcity=Math.min(1,Math.max(0,(handsLeft-1)/Math.max(1,discardsLeft)));
+  const requiredGain=Math.max(1,Math.abs(currentScore)*(0.025+0.075*scarcity));
+  if(!best||best.expectedScore<=currentScore+requiredGain){
+    return {
+      complete:true,choice:null,ranks,
+      reason:"No tested discard cleared the improvement threshold after accounting for the remaining hand and discard budget."
+    };
+  }
+  return {
+    complete:true,
+    choice:best,
+    ranks,
+    reason:"Discard candidates were ranked by their share of the strongest current-hand plays, then tested using sampled replacement draws."
+  };
 }
 
+function rankCardsForDiscard(hand,options){
+  const topCount=Math.max(1,Math.ceil(options.length*.1));
+  const top=options.slice().sort((a,b)=>b.score-a.score).slice(0,topCount);
+  const useCounts=new Map(hand.map(card=>[card.instanceId,0]));
+  for(const option of top){
+    for(const card of option.playedCards)useCounts.set(card.instanceId,(useCounts.get(card.instanceId)||0)+1);
+  }
+  return hand.map(card=>({
+    id:card.instanceId,
+    topPlayCount:useCounts.get(card.instanceId)||0,
+    topPlayRate:(useCounts.get(card.instanceId)||0)/top.length
+  })).sort((a,b)=>a.topPlayCount-b.topPlayCount||a.topPlayRate-b.topPlayRate);
+}
+
+function choosePlayWithLookahead({options,hand,state,handSize,maxPlay,common,turn,handsRemaining,seed,config}){
+  if(handsRemaining-turn<=1||config.lookaheadCandidates<=0){
+    return {complete:true,play:options[0]};
+  }
+  const bySize=new Map();
+  for(const option of options){
+    const size=option.playedCards.length;
+    if(!bySize.has(size))bySize.set(size,option);
+  }
+  const candidates=[...bySize.values()].sort((a,b)=>b.score-a.score).slice(0,config.lookaheadCandidates);
+  let best=null;
+  for(let index=0;index<candidates.length;index++){
+    const candidate=candidates[index];
+    const nextState=copyPiles(state);
+    nextState.discardPile.push(...candidate.playedCards.map(cloneCard));
+    const nextHand=hand.filter(card=>!candidate.playedCards.some(played=>played.instanceId===card.instanceId)).map(cloneCard);
+    const rng=mulberry32(seed+index*104729+49999);
+    nextHand.push(...drawCards(nextState,Math.max(0,handSize-nextHand.length),rng));
+    const nextInput=turnInput(common,turn+1,handsRemaining);
+    const next=bestMaxPlay(nextHand,nextInput,seed+index*104729+65537);
+    if(!next.complete)return {complete:false,blockers:next.blockers};
+    const value=candidate.score+LOOKAHEAD_WEIGHT*next.score;
+    if(!best||value>best.value)best={play:candidate,value};
+  }
+  return {complete:true,play:best?.play||options[0]};
+}
+
+function rankPlayOptions(hand,input,seed,mode="all"){
+  const maxPlay=input.jokers.some(slot=>slot?.cardId==="joker-hat-trick")?3:5;
+  if(!hand.length)return {complete:false,blockers:["No cards are available to play."]};
+  const maxSize=Math.min(maxPlay,hand.length);
+  const sizes=mode==="max"?[maxSize]:Array.from({length:maxSize},(_,index)=>index+1);
+  const options=[],blockers=[];
+  let index=0;
+  for(const size of sizes){
+    for(const playedCards of combinations(hand,size)){
+      const result=evaluateHand({
+        ...input,
+        playedCards,
+        heldCards:hand.filter(card=>!playedCards.some(played=>played.instanceId===card.instanceId)),
+        rng:mulberry32(seed+index*8191)
+      });
+      index++;
+      if(!result.complete){
+        blockers.push(...(result.blockers||[]));
+        return {complete:false,blockers:[...new Set(blockers)].slice(0,12)};
+      }
+      options.push({score:result.score,hand:result.hand,playedCards});
+    }
+  }
+  options.sort((a,b)=>b.score-a.score);
+  return {complete:true,options};
+}
+
+function bestMaxPlay(hand,input,seed){
+  const result=rankPlayOptions(hand,input,seed,"max");
+  if(!result.complete)return result;
+  return result.options[0]
+    ?{complete:true,...result.options[0]}
+    :{complete:false,blockers:["No valid scoring play could be selected."]};
+}
+
+function applyDiscard(hand,state,discardIds,rng,handSize){
+  const selected=new Set(discardIds);
+  const discarded=hand.filter(card=>selected.has(card.instanceId));
+  if(!discarded.length)return {complete:false,blockers:["The selected discard contains no cards in the current hand."]};
+  state.discardPile.push(...discarded.map(cloneCard));
+  const remaining=hand.filter(card=>!selected.has(card.instanceId));
+  remaining.push(...drawCards(state,discarded.length,rng));
+  return {complete:true,hand:remaining.slice(0,handSize)};
+}
+
+function drawCards(state,count,rng){
+  const drawn=[];
+  while(drawn.length<count){
+    if(!state.drawPile.length&&state.discardPile.length){
+      state.drawPile=state.discardPile.splice(0).map(cloneCard);
+      shuffle(state.drawPile,rng);
+    }
+    if(!state.drawPile.length)break;
+    drawn.push(cloneCard(state.drawPile.pop()));
+  }
+  return drawn;
+}
+
+function copyPiles(state){
+  return {
+    drawPile:state.drawPile.map(cloneCard),
+    discardPile:state.discardPile.map(cloneCard)
+  };
+}
+
+function turnInput(common,turn,handsRemaining){
+  const base=Number(common.context.handNumberInRound)||1;
+  return {
+    ...common,
+    context:{
+      ...common.context,
+      handNumberInRound:Math.max(1,base)+turn,
+      isFinalHandOfRound:Boolean(common.context.isFinalHandOfRound)||turn===handsRemaining-1
+    }
+  };
+}
+
+function chooseBestStrategy(options){
+  const priority={keep:0,"suggested-discard":1,"selected-discard":2};
+  return options.slice().sort((a,b)=>{
+    const probability=b.stats.clearProbability-a.stats.clearProbability;
+    if(Math.abs(probability)>0.0001)return probability;
+    const score=b.stats.averageTotalScore-a.stats.averageTotalScore;
+    if(Math.abs(score)>Math.max(1,Math.abs(a.stats.averageTotalScore)*0.0001))return score;
+    return priority[a.key]-priority[b.key];
+  })[0];
+}
+
+function allPlayCount(n,maxPlay){
+  let total=0;
+  for(let size=1;size<=Math.min(n,maxPlay);size++)total+=chooseCount(n,size);
+  return total;
+}
 function chooseCount(n,k){
   if(k<0||k>n)return 0;
   let value=1;
@@ -264,8 +455,8 @@ function combinations(items,size){
   const result=[];
   const walk=(start,chosen)=>{
     if(chosen.length===size){result.push(chosen.slice());return;}
-    for(let i=start;i<=items.length-(size-chosen.length);i++){
-      chosen.push(items[i]);walk(i+1,chosen);chosen.pop();
+    for(let index=start;index<=items.length-(size-chosen.length);index++){
+      chosen.push(items[index]);walk(index+1,chosen);chosen.pop();
     }
   };
   walk(0,[]);
@@ -273,19 +464,19 @@ function combinations(items,size){
 }
 function cloneCard(card){return {...card};}
 function shuffle(items,rng){
-  for(let i=items.length-1;i>0;i--){
-    const j=Math.floor(rng()*(i+1));
-    [items[i],items[j]]=[items[j],items[i]];
+  for(let index=items.length-1;index>0;index--){
+    const other=Math.floor(rng()*(index+1));
+    [items[index],items[other]]=[items[other],items[index]];
   }
 }
 function mulberry32(seed){
   let value=(Number(seed)||1)>>>0;
   return function(){
     value+=0x6D2B79F5;
-    let t=value;
-    t=Math.imul(t^(t>>>15),t|1);
-    t^=t+Math.imul(t^(t>>>7),t|61);
-    return ((t^(t>>>14))>>>0)/4294967296;
+    let next=value;
+    next=Math.imul(next^(next>>>15),next|1);
+    next^=next+Math.imul(next^(next>>>7),next|61);
+    return ((next^(next>>>14))>>>0)/4294967296;
   };
 }
 function mean(values){return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:0;}
@@ -296,6 +487,9 @@ function quantile(sorted,q){
 function clampInt(value,min,max,fallback){
   const number=Number(value);
   return Number.isFinite(number)?Math.min(max,Math.max(min,Math.floor(number))):fallback;
+}
+function setsEqual(left,right){
+  return left.length===right.length&&left.every(id=>right.includes(id));
 }
 function blocked(blockers,warnings){
   return {complete:false,clearProbability:null,averageTotalScore:null,blockers:[...new Set(blockers)],warnings};
