@@ -54,7 +54,7 @@ export function simulateBlindSurvival(input={}){
   };
   const keep=runBatch({state,currentHand,discardIds:[],drawPool,common,target,handsRemaining,trials,seed:baseSeed});
   const selected=discardIds.length
-    ?runBatch({state,currentHand,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed+7919})
+    ?runBatch({state,currentHand,discardIds,drawPool,common,target,handsRemaining,trials,seed:baseSeed})
     :null;
   if(!keep.complete||selected&&!selected.complete){
     return blocked([...new Set([...(keep.blockers||[]),...(selected?.blockers||[])])],warnings);
@@ -155,7 +155,10 @@ function bestPlay(hand,input,seed){
       heldCards:hand.filter(card=>!playedCards.some(played=>played.instanceId===card.instanceId)),
       rng:mulberry32(seed+index*8191)
     });
-    if(!result.complete){blockers.push(...(result.blockers||[]));continue;}
+    if(!result.complete){
+      blockers.push(...(result.blockers||[]));
+      return {complete:false,blockers:[...new Set(blockers)].slice(0,12)};
+    }
     if(!best||result.score>best.score){
       best={complete:true,score:result.score,hand:result.hand,playedCards};
     }
