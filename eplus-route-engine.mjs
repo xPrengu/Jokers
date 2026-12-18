@@ -142,14 +142,10 @@ export function forecastJokerStates(currentStates={},forecastInput={},stage="1-1
   const states=clone(currentStates||{});
   const read=(id,key,fallback)=>n(states[id]?.[key],fallback);
   const write=(id,key,value)=>{states[id]={...(states[id]||{}),[key]:value};};
-  const props=n(scenarioContext.propsUsed)+i(forecast.propUses);
-  const astrology=n(scenarioContext.astrologyUses)+i(forecast.astrologyUses);
-  const added=n(scenarioContext.cardsAddedToDeck)+i(forecast.cardsAdded);
-  const destroyed=n(scenarioContext.cardsDestroyedTotal)+i(forecast.cardsDestroyed);
-  const stone=n(scenarioContext.stoneCardsInDeck)+i(forecast.stoneCardsAdded);
   const single=i(forecast.singleHandClears);
   if(single>0)write("joker-precision-bet","currentMult",read("joker-precision-bet","currentMult",0)+(single*(single+1))/2);
-  if(i(forecast.discards)>0)write("joker-magic-mask","currentMult",read("joker-magic-mask","currentMult",0)+4*i(forecast.discards));
+  const maskDiscards=i(forecast.magicMaskRoundsLeft)>0?i(forecast.discards):0;
+  if(maskDiscards>0)write("joker-magic-mask","currentMult",read("joker-magic-mask","currentMult",0)+4*maskDiscards);
   if(i(forecast.twoPairHands)>0)write("joker-spare-trousers","currentMult",read("joker-spare-trousers","currentMult",0)+2*i(forecast.twoPairHands));
   if(i(forecast.straightHands)>0)write("joker-trapeze-artist","currentXMult",read("joker-trapeze-artist","currentXMult",1)+.5*i(forecast.straightHands));
   if(i(forecast.futureJokerBuys)||i(forecast.futureJokerSales)){
@@ -181,7 +177,7 @@ export function projectScaling(lineup,catalog,context,forecastInput={},runState=
   add("joker-precision-bet","currentMult",read("joker-precision-bet","currentMult",0),
     read("joker-precision-bet","currentMult",0)+(single*(single+1))/2,"Mult",
     "Each successful single-hand round clear increases the next Mult increment by one.");
-  const maskDiscards=i(forecast.discards);
+  const maskDiscards=i(forecast.magicMaskRoundsLeft)>0?i(forecast.discards):0;
   const maskCurrent=read("joker-magic-mask","currentMult",0),maskProjected=maskCurrent+4*maskDiscards;
   add("joker-magic-mask","currentMult",maskCurrent,maskProjected,"Mult",
     "Adds +4 Mult per discard during the remaining Magic Mask lifetime.",maskProjected>60);
