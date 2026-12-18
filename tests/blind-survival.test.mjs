@@ -37,6 +37,11 @@ test("selected discards are compared against keeping the current hand",()=>{
  assert.equal(result.selectedDiscardCount,2);
  assert.ok(["keep","selected-discard"].includes(result.recommendation));
 });
+test("entered hand size must match the selected cards",()=>{
+ const result=simulateBlindSurvival(input({handSize:7}));
+ assert.equal(result.complete,false);
+ assert.ok(result.blockers.some(message=>message.includes("must match the entered hand size")));
+});
 test("discard count cannot exceed the remaining discard allowance",()=>{
  const result=simulateBlindSurvival(input({
   discardIds:[firstEight[0]],discardsRemaining:0
