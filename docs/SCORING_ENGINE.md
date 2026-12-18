@@ -14,8 +14,8 @@ The engine includes hand detection through Straight Flush plus the documented se
 
 The rule adapters include the catalog-described scoring effects for:
 - Common direct-scoring and hand-condition cards: Killer, Big Eater, Smiley Face, Bull, Cavendish, Ice Cream, Gros Michel, Scary Face, Droll Joker, Crazy Joker, Mad Joker, Zany Joker, Jolly Joker, Gluttonous Joker, Lusty Joker.
-- Uncommon / stateful cards: Precision Bet, Showhand, Geometric Amplification, Clay Miner, Magic Mask, Sailor Moon, Two Pair, Bootstraps, Sock and Buskin, Acrobat, Spare Trousers, Popcorn, Baseball Card, Stone Joker, Fortune Teller, Erosion, Card Sharp, Constellation, Pareidolia, Fibonacci, Smeared Joker, Ceremonial Dagger, Four Fingers, and Four-Stroke Engine.
-- Rare cards: Trapeze Artist, Ride the Bus, Pi, Hat Trick, Refrigerator, Driver's License, Stuntman, The Tribe, The Order, The Family, The Trio, The Duo, Hologram, Diamond Joker, Rare Killer, and Rainbow Island.
+- Uncommon / stateful cards: Precision Bet, Showhand, Geometric Amplification, Clay Miner, Magic Mask, Sailor Moon, Two Pair, Three-Sword Style, Bootstraps, Sock and Buskin, Acrobat, Spare Trousers, Popcorn, Baseball Card, Stone Joker, Fortune Teller, Erosion, Card Sharp, Constellation, Pareidolia, Fibonacci, Smeared Joker, Ceremonial Dagger, Four Fingers, and Four-Stroke Engine.
+- Rare cards: Trapeze Artist, Ride the Bus, Pi, Hat Trick, Refrigerator, Driver's License, Stuntman, The Tribe, The Order, The Family, The Trio, The Duo, Hologram, Diamond Joker, Rare Killer, Ouroboros, and Rainbow Island.
 - Edition Joker: per-Joker edition multipliers from the JokerMTT catalog.
 
 Some supported Jokers depend on current run counters (for example Magic Mask, Popcorn, Ice Cream, Hologram, Constellation, or Driver's License). Enter their actual live counter in the Joker State JSON instead of relying on the starting-value default. Joker state overrides can also be carried inside a saved slot's \`state\` object.
@@ -74,10 +74,10 @@ Only enter a value that matches the current game state. Incorrect or stale count
 
 ## Tests
 
-Run both suites with Node.js 20 or later:
+Run all three suites with Node.js 20 or later:
 
 \`\`\`sh
-node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs
+node --test tests/build-lab-engine.test.mjs tests/scoring-engine.test.mjs tests/strategy-brain.test.mjs
 \`\`\`
 
-GitHub Actions checks module syntax and runs these tests on Build Laboratory and scoring-engine changes.
+GitHub Actions checks module syntax and runs these tests on Build Laboratory, scoring-engine, and Strategy Brain changes.
