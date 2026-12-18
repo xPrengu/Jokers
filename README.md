@@ -8,7 +8,7 @@ A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pa
 - Keep acquired Jokers through every round until they are sold or a new run starts. Choose a row, grid, or scrollable row layout, and move Jokers left or right to set their order.
 - Track as many as eight Joker offers and eight booster offers. Booster types are fixed to Joker, Prop, or Ghost; names cannot be entered. Each type only accepts matching catalog cards.
 - Get a ranked next-move recommendation that compares buying, selling to buy an upgrade, opening a typed pack, rerolling, or saving for the next stage.
-- Search card names and effect text across 131 Jokers, 28 Prop cards, and 19 Ghost cards.
+- Search card names and effect text across the current JokerMTT roster: 75 active Jokers (15 Common, 35 Uncommon, 19 Rare, 6 Legendary), 28 Prop cards, and 19 Ghost cards. Archived Joker records remain available for older saved run references but are excluded from new card pickers.
 - Configure each typed booster pack from 1 to 8 choices and select any number up to the configured pick count, including cases such as 5 choose 2. Skip an opened pack without recording picks if needed.
 - Keep the run in browser storage, or export/import it as JSON. **New run** clears the active run in that browser.
 - Advance stages while preserving the acquired build, inventory, and decision history; refresh shop offers for the new stage.
@@ -17,7 +17,7 @@ A static run tracker and shop planner for JokerMTT. It is designed for GitHub Pa
 - Show role coverage, long-term scaling value, costs, selling alternatives, and the effect text behind each recommendation.
 - Keep the full build notes in a slide-out side panel that can be opened or dismissed without taking space from the shop; the compact next-move recommendation stays visible while you work.
 
-The catalog includes source PDF/page references for visual confirmation. Astrology cards are not cataloged as selectable cards; Prop/Ghost effect descriptions may mention creating one.
+The catalog includes source PDF/page references for visual confirmation. The latest 77-page Joker reference is New.pdf. The 75 current Joker entries are marked active; older entries absent from that reference are retained as retired history and excluded from current pickers. Astrology cards are not cataloged as selectable cards; Prop/Ghost effect descriptions may mention creating one.
 
 ## Publish with GitHub Pages
 
