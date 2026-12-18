@@ -210,6 +210,8 @@ export async function searchBuilds({
     status:cancelled?"cancelled":"completed",
     evaluated,totalCombinations:total,searchBudget:budget,
     exhaustive:evaluated===total&&!cancelled,
+    orderRefinement:safeSlots<=5?"All permutations tested for the top refined compositions.":"Canonical and reverse orders tested for top compositions; full permutation search is limited to 5 slots.",
+    refinedLineups:Math.min(refineCount,best.length),
     durationMs:Date.now()-started,
     baselineScore:pool.baseScore,
     currentBuild:currentResult?serializeLineup(currentResult):null,
