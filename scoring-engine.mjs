@@ -56,6 +56,14 @@ const FOOD_JOKERS = new Set([
 const RANK_CIRCLES = new Set(["6","8","9","10","Q"]);
 const FIBONACCI_RANKS = new Set(["A","2","3","5","8"]);
 const FOUR_STROKE_RANKS = new Set(["A","8","7","6"]);
+export function getSupportedJokerIds() {
+  return [...SUPPORTED_JOKERS];
+}
+
+export function getStateOnlyJokerIds() {
+  return [...STATE_ONLY_JOKERS];
+}
+
 const FACE_RANKS = new Set(["J","Q","K"]);
 const STRAIGHT_PRIORITY = [
   "Flush Five","Flush House","Five of a Kind","Straight Flush","Four of a Kind",
