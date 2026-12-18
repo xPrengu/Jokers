@@ -178,7 +178,6 @@ const TARGETED_RULES={
   "ghost-gold-brand":{name:"Gold Brand",min:1,max:1,kind:"seal",value:"Gold"},
   "ghost-purple-brand":{name:"Purple Brand",min:1,max:1,kind:"seal",value:"Purple"},
   "ghost-red-brand":{name:"Red Brand",min:1,max:1,kind:"seal",value:"Red"},
-  "ghost-spectrum-brand":{name:"Spectrum Brand",min:1,max:1,kind:"randomEdition"}
 };
 
 export function getDeterministicConsumableRule(cardId){
@@ -220,7 +219,7 @@ export function previewConsumable(cardId,selectedIds=[],deckInput,runContext={})
   }else if(rule.kind==="destroy"){
     const ids=new Set(selected.map(card=>card.instanceId));
     const destroyed=cards.filter(card=>ids.has(card.instanceId));
-    state.cards=cards.filter(card=>!ids.has(card.instanceId));
+    for(let index=cards.length-1;index>=0;index--)if(ids.has(cards[index].instanceId))cards.splice(index,1);
     state.stats.cardsDestroyedTotal+=destroyed.length;
     changes=destroyed.map(card=>cardLabel(card));
   }else if(rule.kind==="rankUp"){
@@ -253,9 +252,6 @@ export function previewConsumable(cardId,selectedIds=[],deckInput,runContext={})
     if(rule.value==="Blue")notes.push("Blue Seal creates the Astrology card for the final played hand if held at round end and there is room; the Astrology card itself is not modeled.");
     if(rule.value==="Purple")notes.push("Purple Seal creates a Prop when discarded; Prop creation odds and inventory capacity are not modeled.");
     if(rule.value==="Black")notes.push("Black Seal has a 1/4 retrigger chance, chained up to three additional triggers; no random roll is made here.");
-  }else if(rule.kind==="randomEdition"){
-    notes.push("Spectrum Brand randomly chooses Foil, Holographic or Polychrome. No edition is assigned until the actual result is known.");
-    return {supported:false,cardId,reason:notes[0],random:true};
   }else if(rule.kind==="duplicate"){
     if(state.cards.length+rule.copies>MAX_DECK_CARDS)throw new Error("There is not enough modeled deck capacity for two copies.");
     const donor=selected[0];
