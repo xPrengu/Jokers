@@ -2,7 +2,7 @@ name: Build Laboratory tests
 
 on:
   push:
-    branches: [main, feature/build-laboratory]
+    branches: [main, "feature/**"]
     paths:
       - "build-lab-engine.mjs"
       - "build-lab.js"
@@ -15,7 +15,9 @@ on:
     paths:
       - "build-lab-engine.mjs"
       - "build-lab.js"
+      - "scoring-engine.mjs"
       - "tests/build-lab-engine.test.mjs"
+      - "tests/scoring-engine.test.mjs"
       - ".github/workflows/build-lab-tests.yml"
 
 jobs:
