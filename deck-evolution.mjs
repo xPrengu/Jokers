@@ -194,7 +194,7 @@ function updateEnhancement(card,enhancement){
 }
 function requireTargets(cards,selectedIds,min,max){
   const unique=[...new Set((selectedIds||[]).map(String))];
-  if(unique.length<min||unique.length>max)throw new Error("Select "+(min===max?min:"between "+min+" and "+max)+" target card"+(max===1?"":"s")+".");
+  if(unique.length<min||unique.length>max)throw new Error("Select "+(min===max?"exactly "+min:"between "+min+" and "+max)+" target card"+(max===1?"":"s")+".");
   const selected=unique.map(id=>cards.find(card=>card.instanceId===id));
   if(selected.some(card=>!card))throw new Error("A selected target is no longer in the modeled deck.");
   return selected;
